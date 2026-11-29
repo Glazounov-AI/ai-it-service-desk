@@ -1,0 +1,37 @@
+# Economic baseline — F5B acceptance, 2026-11-27
+
+Measured local integration results, not production forecasts. Python 3.14.4 Windows acceptance. Sources: RAG docs/F5B.1.md; Service Desk docs/F5B.2-final.md; original JSON reports retained separately in _test_data. Do not sum overlapping experiments.
+
+## F5B.1 — RAG API comparison
+
+| Scenario | Query ms | Retrieve ms | Query tokens | Retrieve tokens |
+|---|---:|---:|---:|---:|
+| VPN semantic | 17118 | 3909 | 3484 | 24 |
+| VPN targeted | 7133 | 687 | 3174 | 24 |
+| Outlook targeted | 6444 | 857 | 3168 | 20 |
+
+9826 -> 68 tokens (-99.31%); mean latency 10232 -> 1818 ms (-82.2%). Single observations.
+
+## F5B.2 final — Service Desk
+
+Source reports: F5B2_query_results(2).json, F5B2_retrieve_results(2).json, F5B2_local_results(2).json, F5B2_local_offline_results.json (uploaded report names).
+
+| Mode | VPN initial ms | Outlook initial ms | Diagnostic input | Diagnostic output | Diagnostic embedding |
+|---|---:|---:|---:|---:|---:|
+| query | 21902 | 16373 | 6083 | 166 | 30 |
+| retrieve | 6242 | 1067 | 0 | 0 | 30 |
+| local | 158 | 164 | 0 | 0 | 0 |
+| local offline | 178 | 107 | 0 | 0 | 0 |
+
+Diagnostic totals 6279 / 30 / 0 / 0. Reduction 99.52% / 100%. Initial mean latency 19137.5 / 3654.5 / 161 / 142.5 ms. Local speedup 118.87x; reduction 99.16%. T05–T08 local preflight: no reported token usage, all four modes, 122–201 ms. Two initial diagnostics use two completions and two embeddings in query, two embeddings in retrieve, neither in local. Four complete VPN drafts.
+
+| Online comparable run | Input | Output | Embedding | Total |
+|---|---:|---:|---:|---:|
+| query | 10514 | 329 | 50 | 10893 |
+| retrieve | 4431 | 170 | 50 | 4651 |
+
+Reduction 57.30% by token count, not currency. Local T14 HTTP504 at 28007 ms: unknown failed-call usage; T15 727 reported tokens. Offline T14/T15 neutral fallback, not equivalent successful consultation. 59/60 HTTP200/201, 60/60 trace IDs, no HTTP500. 317 regression tests. No production p95 established.
+
+## F7 calculation inputs (not yet measured)
+
+Monthly volume N, scenario shares summing to 1, model-specific input/output/embedding prices per million tokens, retry and failure costs, hosting/storage/backups, maintenance, currency conversion, reserve. Monthly variable cost = N * sum(scenario_share * (input*input_price + output*output_price + embedding*embedding_price)/1000000), separating models where prices differ. Annual cost = 12 * monthly recurring cost + one-time cost + reserve (define reserve basis explicitly). Local inference token cost zero does not imply zero operating cost. Record tariff date and source. No traffic mix or prices assumed here. Add F5C measured percentiles and concurrency results later.

@@ -3,17 +3,19 @@ const $ = id => document.getElementById(id);
 const key = 'service-desk-session-v1';
 const terminal = new Set(['resolved','escalation_required','ticket_draft_ready','closed']);
 const labels = {new:'Новое',clarifying:'Уточнение',troubleshooting:'Диагностика',awaiting_result:'Ожидание результата',resolved:'Решено',escalation_required:'Эскалация',ticket_draft_ready:'Черновик готов',closed:'Закрыто'};
+let accessToken = "";
 let session = null, busy = false, synchronized = false, draft = null, pendingType = null;
 function saved(){try{return localStorage.getItem(key)}catch{return null}}
 function remember(id){try{if(id)localStorage.setItem(key,id);else localStorage.removeItem(key)}catch{/* Storage unavailable */}}
 async function api(path, method='GET', body){
-  const response=await fetch(path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  const response=await fetch(path,{method,cache:'no-store',headers:{...(body?{'Content-Type':'application/json'}:{}),...(accessToken?{'Authorization':'Bearer '+accessToken}:{})},body:body?JSON.stringify(body):undefined});
   if(!response.ok){const error=new Error(`HTTP ${response.status}`);error.status=response.status;throw error;}
   return response.json();
 }
 function controls(){
   const active=!!session && synchronized && !terminal.has(session.status);
   $('status').textContent=session?(labels[session.status]||session.status):'Нет обращения';
+  $('login').disabled=busy;$('logout').disabled=busy;
   $('new').disabled=busy;$('refresh').disabled=busy;$('close').disabled=busy||!session||!synchronized||session.status==='closed';
   $('query').disabled=busy||!active;$('send').disabled=busy||!active;
   $('quick').hidden=!active||session.status!=='awaiting_result';
@@ -58,4 +60,7 @@ $('close').addEventListener('click',()=>run(async()=>{if(!session||!confirm('З�
 async function send(text){if(busy||!session||!synchronized||terminal.has(session.status)||!text.trim()||text.trim().length>2000)return;await run(async()=>{const id=session.id;synchronized=false;$('query').value='';try{await api('/sessions/'+encodeURIComponent(id)+'/messages','POST',{query:text.trim()});}catch(e){try{await refresh(id)}catch{/* Keep disabled until refresh */}throw e;}await refresh(id);});}
 $('form').addEventListener('submit',e=>{e.preventDefault();send($('query').value);});
 $('quick').addEventListener('click',e=>{if(e.target.dataset.answer)send(e.target.dataset.answer);});
+function clearIdentity(){session=null;synchronized=false;remember(null);render([]);clearPanels();$('query').value='';}
+$('login').addEventListener('click',()=>run(async()=>{clearIdentity();accessToken=$('access-token').value.trim();$('access-token').value='';try{await api('/identity');}catch(e){accessToken='';throw e;}}));
+$('logout').addEventListener('click',()=>{if(busy)return;accessToken='';$('access-token').value='';clearIdentity();controls();});
 controls();run(async()=>{const id=saved();if(id)await refresh(id);else await api('/health');});

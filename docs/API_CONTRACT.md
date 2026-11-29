@@ -18,3 +18,7 @@ SessionResponse: id,user_id,status,created_at,updated_at,closed_at. RagResponse:
 ## F4C-final
 
 Маршруты и схемы не изменены. DiagnosticAction содержит action_type, unrecognized_replies, evidence_message_id и result. MFA разделяет проверку доступности резервного способа и попытку входа. Исчерпание действий без подтверждения решения приводит к эскалации. troubleshooting_completed означает выполнение предусмотренных действий (для TS-022 — двух основных проверок), не успешное устранение. Недоступные сведения отражаются в missing_information и is_complete. Существующие черновики не пересчитываются автоматически.
+
+## F5C.1 — protected mode (supersedes earlier authentication statements)
+
+When SERVICE_DESK_USERS_FILE is configured, send Authorization: Bearer <token> on /identity, /consult and every /sessions route. GET /identity returns user_id and auth_required. POST /sessions uses authenticated identity instead of submitted user_id. Missing/invalid credentials return 401 with WWW-Authenticate: Bearer; foreign or missing sessions return 404. Responses carry Cache-Control: no-store. X-Request-ID accepts 32 lowercase hexadecimal characters; otherwise a new ID is generated. Tracing wraps access-control responses after D38 correction. Health and static UI are public. Empty credential path is legacy local mode only. See F5C.1.md for deployment restrictions.

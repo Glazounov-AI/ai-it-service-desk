@@ -1,3 +1,4 @@
+from .access_control import load_credentials, authenticate
 from .observability import install
 from .ticket_draft import TicketDraft
 import asyncio
@@ -23,6 +24,7 @@ def create_app(settings: Settings | None = None, transport=None):
     @asynccontextmanager
     async def lifespan(app):
         config = settings or Settings.from_env()
+        app.state.credentials = load_credentials(config.users_file)
         if config.generation_enabled and not config.generation_key.get_secret_value():
             raise ValueError("Generation key required")
         async with httpx.AsyncClient(timeout=config.rag_timeout, transport=transport,
@@ -34,7 +36,34 @@ def create_app(settings: Settings | None = None, transport=None):
 
     app = FastAPI(title='AI IT Service Desk — development API', version='1.1.0.dev3', lifespan=lifespan)
 
+    @app.middleware("http")
+    async def access_control(request, call_next):
+        credentials = getattr(request.app.state, "credentials", None)
+        path = request.url.path
+        if credentials is not None and (path == "/consult" or path == "/sessions" or path.startswith("/sessions/") or path == "/identity"):
+            header = request.headers.get("Authorization", "")
+            identity = authenticate(credentials, header[7:] if header.startswith("Bearer ") else "")
+            if identity is None:
+                return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"})
+            request.state.user_id = identity[0]
+            if path.startswith("/sessions/"):
+                session_id = path.split("/")[2]
+                try:
+                    owner = request.app.state.sessions.repository.get(session_id)["user_id"]
+                except SessionError:
+                    owner = None
+                if owner != identity[0]:
+                    return JSONResponse(status_code=404, content={"detail": "Session not found"}, headers={"Cache-Control": "no-store"})
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    # Register tracing last so it wraps early access-control responses.
     install(app)
+
+    @app.get("/identity")
+    async def identity(request: Request):
+        return {"user_id": getattr(request.state, "user_id", "local-web"), "auth_required": request.app.state.credentials is not None}
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):
@@ -63,9 +92,10 @@ def create_app(settings: Settings | None = None, transport=None):
 
     @app.post('/sessions', response_model=SessionResponse, status_code=201)
     async def create_session(body: SessionCreate, request: Request):
-        if request.app.state.consultation.safety.inspect(body.user_id).flags:
+        user_id = getattr(request.state, "user_id", body.user_id)
+        if request.app.state.consultation.safety.inspect(user_id).flags:
             raise HTTPException(status_code=422, detail='Invalid user identifier')
-        return request.app.state.sessions.repository.create(body.user_id)
+        return request.app.state.sessions.repository.create(user_id)
 
     @app.get('/sessions/{session_id}', response_model=SessionResponse)
     async def get_session(session_id: str, request: Request):

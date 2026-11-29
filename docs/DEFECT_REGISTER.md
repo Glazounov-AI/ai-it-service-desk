@@ -13,3 +13,8 @@ D01–03 classifier confidence/context/intent: corrected in tested cases. D04–
 | D18 | Проверены три сценария сбора ресурсов; полнота произвольных сведений не гарантирована |
 
 F4C-final: 198 тестов в среде Python 3.13.5; локальная регрессия 3.14.4 ожидается.
+
+## F5C.1
+
+- D24: authentication and ownership implemented; protected-mode integration passed for tested routes. Legacy mode remains local only. Existing owner audit and HTTPS remain deployment prerequisites.
+- D38: early access-control responses lacked X-Request-ID. Middleware ordering corrected; automated regression passed, live retest pending.
