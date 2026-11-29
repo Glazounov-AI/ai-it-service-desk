@@ -3,7 +3,7 @@
     {
       "category": "EMAIL",
       "subcategory": "OUTLOOK_START",
-      "pattern": "outlook.{0,40}не запуска|не запуска.{0,40}outlook"
+      "pattern": "outlook.{0,40}не запуска|не запуска.{0,40}outlook|outlook.{0,40}зависает на заставке|outlook.{0,40}не открывается"
     },
     {
       "category": "VPN",

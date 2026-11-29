@@ -1,6 +1,12 @@
+from .observability import stage
 from .ticket_draft import TicketDraft, TicketDraftBuilder
 from .diagnostic_case import DiagnosticCase
 import sqlite3
+import os
+import logging
+import threading
+
+_write_lock = threading.RLock()
 import json
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -33,8 +39,13 @@ TRANSITIONS = {
 class SQLiteRepository:
     def __init__(self, path):
         self.path = Path(path)
+        self.synchronous = os.environ.get("SERVICE_DESK_SQLITE_SYNCHRONOUS", "FULL").upper()
+        if self.synchronous not in {"FULL", "NORMAL"}:
+            raise ValueError("Invalid SQLite synchronous mode")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.connection() as db:
+        with self.connection(write=True) as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            logging.getLogger("uvicorn.error").info("sqlite journal_mode=%s synchronous=%s busy_timeout=%s", db.execute("PRAGMA journal_mode").fetchone()[0], db.execute("PRAGMA synchronous").fetchone()[0], db.execute("PRAGMA busy_timeout").fetchone()[0])
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS sessions (
                     id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
@@ -59,13 +70,31 @@ class SQLiteRepository:
             ''')
 
     @contextmanager
-    def connection(self):
-        db = sqlite3.connect(self.path, timeout=2)
+    def connection(self, write=False):
+        if write:
+            with stage("sqlite_write_wait"):
+                _write_lock.acquire()
+            try:
+                with self.connection() as db:
+                    yield db
+            finally:
+                _write_lock.release()
+            return
+        with stage("sqlite_connect"):
+            db = sqlite3.connect(self.path, timeout=2)
         db.row_factory = sqlite3.Row
-        db.execute('PRAGMA foreign_keys=ON')
         try:
-            with db:
-                yield db
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA synchronous=" + self.synchronous)
+            try:
+                with stage("sqlite_sql"):
+                    yield db
+                if db.in_transaction:
+                    with stage("sqlite_commit"):
+                        db.commit()
+            except BaseException:
+                db.rollback()
+                raise
         finally:
             db.close()
 
@@ -77,7 +106,7 @@ class SQLiteRepository:
 
     def create(self, user_id):
         sid, stamp = str(uuid4()), now()
-        with self.connection() as db:
+        with self.connection(write=True) as db:
             db.execute('INSERT INTO sessions VALUES (?,?,?,?,?,NULL)', (sid,user_id,'new',stamp,stamp))
             return self._get(db, sid)
 
@@ -86,7 +115,7 @@ class SQLiteRepository:
             return self._get(db, sid)
 
     def transition(self, sid, target):
-        with self.connection() as db:
+        with self.connection(write=True) as db:
             db.execute('BEGIN IMMEDIATE')
             session = self._get(db, sid)
             if target not in TRANSITIONS[session['status']]:
@@ -97,7 +126,7 @@ class SQLiteRepository:
             return self._get(db, sid)
 
     def append(self, sid, role, content, metadata=None):
-        with self.connection() as db:
+        with self.connection(write=True) as db:
             db.execute('BEGIN IMMEDIATE')
             session = self._get(db, sid)
             if session['status'] in {'closed', 'resolved', 'ticket_draft_ready'}:
@@ -119,6 +148,14 @@ class SQLiteRepository:
                 result.append(item)
             return result
 
+    def turn_snapshot(self, sid):
+        with self.connection() as db:
+            session = self._get(db, sid)
+            row = db.execute("SELECT payload_json FROM diagnostic_cases WHERE session_id=?", (sid,)).fetchone()
+            case = DiagnosticCase.model_validate_json(row[0]) if row else DiagnosticCase(session_id=sid, created_at=session["created_at"], updated_at=session["created_at"])
+            rows = db.execute("SELECT role,content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 6", (sid,)).fetchall()
+            return session, case, [dict(r) for r in reversed(rows)]
+
     def recent_messages(self, sid):
         with self.connection() as db:
             self._get(db, sid)
@@ -134,7 +171,7 @@ class SQLiteRepository:
             return DiagnosticCase(session_id=sid, created_at=session['created_at'], updated_at=session['created_at'])
 
     def save_case(self, case):
-        with self.connection() as db:
+        with self.connection(write=True) as db:
             db.execute('BEGIN IMMEDIATE')
             session = self._get(db, case.session_id)
             if session['status'] in {'closed', 'resolved', 'ticket_draft_ready'}:
@@ -151,7 +188,7 @@ class SQLiteRepository:
             return updated
 
     def finish_diagnostic_turn(self, case, status, target, result):
-        with self.connection() as db:
+        with self.connection(write=True) as db:
             db.execute('BEGIN IMMEDIATE')
             session = self._get(db, case.session_id)
             if session['status'] != status:
@@ -202,7 +239,7 @@ class SQLiteRepository:
             return TicketDraft.model_validate_json(row['payload_json'])
 
     def ensure_ticket_draft(self, sid):
-        with self.connection() as db:
+        with self.connection(write=True) as db:
             db.execute('BEGIN IMMEDIATE')
             session = self._get(db, sid)
             row = db.execute('SELECT payload_json FROM ticket_drafts WHERE session_id=?', (sid,)).fetchone()

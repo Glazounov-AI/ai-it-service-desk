@@ -1,3 +1,4 @@
+from .performance import db_call
 from .clarification import resolve
 import asyncio
 from .diagnostic_case import observe
@@ -32,28 +33,28 @@ class SessionService:
             if self.consultation is None:
                 raise RuntimeError('Consultation service required')
             safe, classification = self.consultation.prepare(query)
-            context = build_context(self.repository.recent_messages(sid), self.consultation.safety)
-            message_id = self.repository.append(sid, 'user', safe.text, {'classification': classification.model_dump()})
+            session, case, history = await db_call(self.repository.turn_snapshot, sid)
+            context = build_context(history, self.consultation.safety)
+            message_id = await db_call(self.repository.append, sid, 'user', safe.text, {'classification': classification.model_dump()})
             try:
                 async with asyncio.timeout(28):
-                    case = self.repository.get_case(sid)
-                    local = preflight(safe, classification, case, self.repository.get(sid)["status"]) if self.engine else None
+                    local = preflight(safe, classification, case, session["status"]) if self.engine else None
                     if self.engine and local is None:
-                        local = resolve(safe, classification, case, self.repository.get(sid)['status'], self.consultation.classifier)
+                        local = resolve(safe, classification, case, session['status'], self.consultation.classifier)
                     classification = local if local is not None else await self.consultation.classify(safe, classification, context)
                     if self.engine:
-                        status = self.repository.get(sid)['status']
+                        status = session['status']
                         updated, target, result = await self.engine.decide(case, message_id, safe, classification, status, self.rag)
                         result = type(result).model_validate(self.consultation.safety.clean(result.model_dump()))
-                        self.repository.finish_diagnostic_turn(updated, status, target, result)
+                        await db_call(self.repository.finish_diagnostic_turn, updated, status, target, result)
                         return result
                     updated = observe(case, message_id, safe.text, classification)
                     if updated != case:
-                        self.repository.save_case(updated)
+                        await db_call(self.repository.save_case, updated)
                     result = await self.consultation.execute(safe, classification)
             except TimeoutError:
                 raise RagError(504, 'Превышено общее время ожидания') from None
-            self.repository.append(sid, 'assistant', result.answer,
+            await db_call(self.repository.append, sid, 'assistant', result.answer,
                                    result.model_dump(exclude={'query', 'answer'}))
             return result
 

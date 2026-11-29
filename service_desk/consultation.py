@@ -32,7 +32,12 @@ class ConsultationService:
             result = RagResponse(query=safe.text, answer=classification.clarification_question or 'Уточните проблему.', from_cache=False, model='local-clarification')
         else:
             article = self.articles.get((classification.category, classification.subcategory)) if self.rag.settings.targeted_consultation and classification.domain == "it_support" and not classification.needs_clarification else None
-            result = await self.rag.query(safe.text, sources=[article["article_id"] + ".md"]) if article else await self.rag.query(safe.text)
+            if article and self.rag.settings.exact_consultation:
+                result = await self.rag.query(safe.text, sources=[article["article_id"] + ".md"], exact=True)
+            elif article:
+                result = await self.rag.query(safe.text, sources=[article["article_id"] + ".md"])
+            else:
+                result = await self.rag.query(safe.text)
         data = self.safety.clean(result.model_dump())
         data['classification'] = classification.model_dump()
         return RagResponse.model_validate(data)

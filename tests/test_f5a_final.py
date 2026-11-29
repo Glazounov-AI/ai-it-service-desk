@@ -9,7 +9,7 @@ from service_desk.classification.models import Classification
 def test_budget_and_http_error(caplog):
     async def run():
         def handler(request):
-            assert int(request.headers['X-Request-Budget-Ms']) == 14250
+            assert int(request.headers['X-Request-Budget-Ms']) == 13500
             return httpx.Response(504)
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             rag = RagClient(client, Settings(generation_timeout=15))

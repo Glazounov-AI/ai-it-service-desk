@@ -18,3 +18,23 @@ F4C-final: 198 тестов в среде Python 3.13.5; локальная ре
 
 - D24: authentication and ownership implemented; protected-mode integration passed for tested routes. Legacy mode remains local only. Existing owner audit and HTTPS remain deployment prerequisites.
 - D38: early access-control responses lacked X-Request-ID. Middleware ordering corrected; automated regression passed, live retest pending.
+
+## F5C.2 CLOSE — 29.11.2026
+
+D38: live retest подтверждён пользователем. D10–13 и D31–37: улучшения реализованы, внешние задержки и полнота учёта ограничены.
+
+| ID | Статус | Следующий шаг |
+|---|---|---|
+| D39 | Открыт: очередь записи SQLite | F6 A/B |
+| D40 | Контролируемые проверки PASS | Реальный провайдер F6 |
+| D41 | Контролируемые проверки PASS | Реальный провайдер F6 |
+| D42 | Открыт: AI p95 | F6 |
+| D43 | Неизвестный расход учитывается отдельно | F7, не полный биллинг |
+| D44 | Инструмент расширен | Повтор F6 |
+| D45 | Не воспроизведён в R4/R5 | Регрессия F6 |
+| D46 | Не воспроизведён в R4/R5 | Регрессия F6 |
+| D47 | Последние проверенные выборки в пределах 30 с | Реальный AI F6 |
+| D48 | Проявление не воспроизведено fresh/reuse | Причина legacy не доказана |
+| D49 | Открыт: p95 локальной диагностики | F6 A/B |
+
+Условный GO диагностического этапа, не окончательная приёмка производительности.

@@ -3,6 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from typing import Literal
 from .models import Classification
 from ..rag_client import RagError
+from ..observability import request_id
 
 
 class Candidate(BaseModel):
@@ -21,7 +22,7 @@ logger = logging.getLogger('uvicorn.error')
 async def refine(rag, classifier, safe, baseline, context):
     usage = {}
     def finish(reason, result=baseline, status=None):
-        logger.info('classification reason=%s http_status=%s', reason, status)
+        logger.info('request_id=%s classification reason=%s http_status=%s', request_id.get(), reason, status)
         result = result.model_copy(update={'generation_usage': usage,
             'generation_reason': reason, 'generation_http_status': status})
         from .fallback import unavailable_domain, NEUTRAL_QUESTION

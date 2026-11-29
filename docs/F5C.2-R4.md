@@ -1,0 +1,3 @@
+# F5C.2-R4
+
+Moves session repository calls off the event loop while retaining session exclusivity and transaction boundaries. Worker queue/execution, ASGI first response and total duration, and event loop lag >=20 ms are logged without request content. ASGI timing does not measure network transit. Startup logs actual SQLite journal_mode, synchronous and busy_timeout; no durability settings changed. SERVICE_DESK_PERF_DETAIL=false suppresses per-operation SQLite and worker logs, not request tracing or lag warnings. Compare Tee-Object vs native redirection vs reduced logging using fresh databases and identical local benchmark counts. RAG may remain stopped. Transaction count unchanged; investigate further only if measurements justify it.

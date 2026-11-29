@@ -25,7 +25,7 @@ class RagClient:
 
     async def _post(self, path, payload, headers, cap):
         with stage(path):
-            timeout = remaining(cap)
+            timeout = remaining(cap) - 0.75
             if timeout <= 0.75:
                 raise TimeoutError("Insufficient upstream budget")
             headers = dict(headers)
@@ -38,11 +38,11 @@ class RagClient:
                     raise UpstreamStatus(response.status_code)
                 return response
 
-    async def query(self, query: str, sources: list[str] | None = None) -> RagResponse:
+    async def query(self, query: str, sources: list[str] | None = None, *, exact=False) -> RagResponse:
         key = self.settings.rag_api_key.get_secret_value()
         headers = {'X-API-Key': key} if key else {}
         try:
-            response = await self._post('/query', {'query': query, 'mode': 'it_service_desk'} | ({'sources': sources} if sources is not None else {}), headers=headers, cap=self.settings.rag_timeout)
+            response = await self._post('/query', {'query': query, 'mode': 'it_service_desk'} | ({'sources': sources} if sources is not None else {}) | ({'exact_sources': True} if exact else {}), headers=headers, cap=self.settings.rag_timeout)
         except UpstreamStatus as exc:
             raise RagError(exc.status if exc.status in (429, 503, 504) else 502, "Ошибка взаимодействия с RAG") from None
         except (TimeoutError, httpx.TimeoutException):
@@ -59,7 +59,7 @@ class RagClient:
             raise RagError(502, 'Ошибка взаимодействия с RAG')
         try:
             result = RagResponse.model_validate(response.json())
-            if result.strategy != ('targeted' if sources is not None else 'semantic') or result.query != query:
+            if result.strategy != ('exact' if exact else 'targeted' if sources is not None else 'semantic') or result.query != query:
                 raise ValueError('Unexpected response')
             if sources is not None and any(x.get('source') not in sources for x in result.retrieved_sources):
                 raise ValueError('Unexpected response')

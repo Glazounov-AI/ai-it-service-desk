@@ -1,5 +1,8 @@
 """Request-scoped deadline and content-free telemetry."""
 import logging
+import os
+import sqlite3
+from starlette.responses import JSONResponse
 import re
 import time
 import uuid
@@ -27,7 +30,8 @@ def stage(name):
         outcome = f"http_{exc.status}" if type(exc).__name__ == "UpstreamStatus" else type(exc).__name__
         raise
     finally:
-        log.info('request_id=%s stage=%s elapsed_ms=%.1f outcome=%s', request_id.get(), name, (time.monotonic()-start)*1000, outcome)
+        if not name.startswith('sqlite_') or os.getenv('SERVICE_DESK_PERF_DETAIL', 'true').lower() == 'true':
+            log.info('request_id=%s stage=%s elapsed_ms=%.1f outcome=%s', request_id.get(), name, (time.monotonic()-start)*1000, outcome)
 
 def install(app, accept_budget=False):
     @app.middleware('http')
@@ -45,7 +49,12 @@ def install(app, accept_budget=False):
         b = deadline.set(time.monotonic()+budget)
         start = time.monotonic()
         try:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception as exc:
+                busy = isinstance(exc, sqlite3.OperationalError) and any(x in str(exc).lower() for x in ('locked', 'busy'))
+                log.error('request_id=%s unhandled=%s busy=%s', rid, type(exc).__name__, busy)
+                response = JSONResponse(status_code=503 if busy else 500, content={'detail': 'Database temporarily unavailable' if busy else 'Internal server error'}, headers={'Cache-Control': 'no-store'})
             response.headers['X-Request-ID'] = rid
             log.info('request_id=%s stage=http status=%s elapsed_ms=%.1f', rid, response.status_code, (time.monotonic()-start)*1000)
             return response

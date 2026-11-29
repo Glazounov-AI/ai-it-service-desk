@@ -1,3 +1,4 @@
+from .performance import db_call, monitor_loop, HttpTiming
 from .access_control import load_credentials, authenticate
 from .observability import install
 from .ticket_draft import TicketDraft
@@ -32,7 +33,8 @@ def create_app(settings: Settings | None = None, transport=None):
             app.state.rag = RagClient(client, config)
             app.state.consultation = ConsultationService(app.state.rag, SafetyFilter(), Classifier())
             app.state.sessions = SessionService(SQLiteRepository(config.db_path), app.state.rag, app.state.consultation)
-            yield
+            async with monitor_loop():
+                yield
 
     app = FastAPI(title='AI IT Service Desk — development API', version='1.1.0.dev3', lifespan=lifespan)
 
@@ -49,7 +51,7 @@ def create_app(settings: Settings | None = None, transport=None):
             if path.startswith("/sessions/"):
                 session_id = path.split("/")[2]
                 try:
-                    owner = request.app.state.sessions.repository.get(session_id)["user_id"]
+                    owner = (await db_call(request.app.state.sessions.repository.get, session_id))["user_id"]
                 except SessionError:
                     owner = None
                 if owner != identity[0]:
@@ -60,6 +62,7 @@ def create_app(settings: Settings | None = None, transport=None):
 
     # Register tracing last so it wraps early access-control responses.
     install(app)
+    app.add_middleware(HttpTiming)
 
     @app.get("/identity")
     async def identity(request: Request):
@@ -95,29 +98,29 @@ def create_app(settings: Settings | None = None, transport=None):
         user_id = getattr(request.state, "user_id", body.user_id)
         if request.app.state.consultation.safety.inspect(user_id).flags:
             raise HTTPException(status_code=422, detail='Invalid user identifier')
-        return request.app.state.sessions.repository.create(user_id)
+        return await db_call(request.app.state.sessions.repository.create, user_id)
 
     @app.get('/sessions/{session_id}', response_model=SessionResponse)
     async def get_session(session_id: str, request: Request):
-        return request.app.state.sessions.repository.get(session_id)
+        return await db_call(request.app.state.sessions.repository.get, session_id)
 
     @app.get('/sessions/{session_id}/diagnostic-case', response_model=DiagnosticCase)
     async def diagnostic_case(session_id: str, request: Request):
-        return request.app.state.sessions.repository.get_case(session_id)
+        return await db_call(request.app.state.sessions.repository.get_case, session_id)
 
     @app.get('/sessions/{session_id}/ticket-draft', response_model=TicketDraft)
     async def get_ticket_draft(session_id: str, request: Request):
-        return request.app.state.sessions.repository.get_ticket_draft(session_id)
+        return await db_call(request.app.state.sessions.repository.get_ticket_draft, session_id)
 
     @app.post('/sessions/{session_id}/ticket-draft', response_model=TicketDraft)
     async def ensure_ticket_draft(session_id: str, request: Request):
         service = request.app.state.sessions
         with service.exclusive(session_id):
-            return service.repository.ensure_ticket_draft(session_id)
+            return await db_call(service.repository.ensure_ticket_draft, session_id)
 
     @app.get('/sessions/{session_id}/messages', response_model=list[MessageResponse])
     async def messages(session_id: str, request: Request):
-        return request.app.state.sessions.repository.messages(session_id)
+        return await db_call(request.app.state.sessions.repository.messages, session_id)
 
     @app.post('/sessions/{session_id}/messages', response_model=RagResponse)
     async def send_message(session_id: str, body: ConsultationRequest, request: Request):
@@ -128,7 +131,9 @@ def create_app(settings: Settings | None = None, transport=None):
 
     @app.post('/sessions/{session_id}/close', response_model=SessionResponse)
     async def close_session(session_id: str, request: Request):
-        return request.app.state.sessions.close(session_id)
+        service = request.app.state.sessions
+        with service.exclusive(session_id):
+            return await db_call(service.repository.transition, session_id, "closed")
 
     web_dir = Path(__file__).resolve().parent / "web"
     app.mount("/ui-assets", StaticFiles(directory=web_dir), name="ui-assets")

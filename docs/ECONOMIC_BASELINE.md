@@ -35,3 +35,22 @@ Reduction 57.30% by token count, not currency. Local T14 HTTP504 at 28007 ms: un
 ## F7 calculation inputs (not yet measured)
 
 Monthly volume N, scenario shares summing to 1, model-specific input/output/embedding prices per million tokens, retry and failure costs, hosting/storage/backups, maintenance, currency conversion, reserve. Monthly variable cost = N * sum(scenario_share * (input*input_price + output*output_price + embedding*embedding_price)/1000000), separating models where prices differ. Annual cost = 12 * monthly recurring cost + one-time cost + reserve (define reserve basis explicitly). Local inference token cost zero does not imply zero operating cost. Record tariff date and source. No traffic mix or prices assumed here. Add F5C measured percentiles and concurrency results later.
+
+## F5C.2 — pending measurements
+
+Benchmark reports will supply per-operation latency and reported token totals. Provider call counts require stage logs; failed-call usage remains unknown. No new measured values or tariffs yet.
+
+## F5C.2 — первоначальная нагрузка
+
+Зарегистрировано 218128 токенов: 208901 входных, 7307 выходных, 1920 эмбеддингов. 12 запросов с неизвестным расходом по первоначальной методике; дополнительные пропуски возможны при fallback. Локальные и offline сценарии — нулевой зарегистрированный расход. Не считать это полным биллингом. Исходный архив F5C2_results.zip хранится вне репозитория. Повторные измерения отдельно, без смешивания выборок.
+
+## R3 — реальные запросы (отдельная выборка)
+
+| Операция | N | Input | Output | Embedding | p95 мс |
+|---|---:|---:|---:|---:|---:|
+| classify | 10 | 6950 | 320 | 0 | 5764.12 |
+| consult | 10 | 37220 | 1393 | 0 | 23682.29 |
+| query | 10 | 30600 | 912 | 240 | 9600.81 |
+| retrieve | 10 | 0 | 0 | 240 | 11442.77 |
+
+Источник: F5C2_R3_results.zip, четыре прогона 10/1. Не суммировать с предыдущими выборками для прогноза. Для F7 использовать средние по типу операции, разделять модели, учитывать неизвестный расход и долю отказов. R5 локальный/offline расход 0; инфраструктурные расходы не нулевые. Тарифы и объёмы пока не установлены.

@@ -14,6 +14,7 @@ class Settings(BaseModel):
     managed_diagnostics: bool = False
     diagnostic_lookup: Literal["query", "retrieve", "local"] = "query"
     targeted_consultation: bool = False
+    exact_consultation: bool = False
     generation_enabled: bool = False
     generation_key: SecretStr = SecretStr('')
     generation_timeout: float = Field(default=10, gt=0, le=15)
@@ -26,6 +27,7 @@ class Settings(BaseModel):
                    rag_timeout=os.getenv('SERVICE_DESK_RAG_TIMEOUT', '25'),
                    generation_confidence_threshold=os.getenv('SERVICE_DESK_GENERATION_CONFIDENCE_THRESHOLD', '0.8'),
                    diagnostic_lookup=os.getenv("SERVICE_DESK_DIAGNOSTIC_LOOKUP", "query"),
+                   exact_consultation=os.getenv("SERVICE_DESK_EXACT_CONSULTATION", "false"),
                    targeted_consultation=os.getenv("SERVICE_DESK_TARGETED_CONSULTATION", "false"),
                    managed_diagnostics=os.getenv('SERVICE_DESK_MANAGED_DIAGNOSTICS', 'false'),
                    generation_enabled=os.getenv('SERVICE_DESK_GENERATION_ENABLED', 'false'),
