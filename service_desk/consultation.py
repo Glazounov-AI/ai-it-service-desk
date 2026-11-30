@@ -1,3 +1,4 @@
+from .procedures import render_procedure
 from .classification.fallback import unavailable_domain, NEUTRAL_QUESTION
 import asyncio
 from .models import RagResponse
@@ -30,6 +31,12 @@ class ConsultationService:
             result = RagResponse(query=safe.text, answer=NEUTRAL_QUESTION, from_cache=False, model='local-clarification')
         elif self.rag.settings.generation_enabled and classification.needs_clarification:
             result = RagResponse(query=safe.text, answer=classification.clarification_question or 'Уточните проблему.', from_cache=False, model='local-clarification')
+        elif self.rag.settings.local_procedures:
+            article = self.articles.get((classification.category, classification.subcategory)) if classification.domain == "it_support" and not classification.needs_clarification else None
+            if article:
+                result = render_procedure(article, safe.text)
+            else:
+                result = RagResponse(query=safe.text, answer="Уточните проблему. Если утверждённой инструкции нет, обратитесь в Service Desk.", from_cache=False, model="local-clarification")
         else:
             article = self.articles.get((classification.category, classification.subcategory)) if self.rag.settings.targeted_consultation and classification.domain == "it_support" and not classification.needs_clarification else None
             if article and self.rag.settings.exact_consultation:

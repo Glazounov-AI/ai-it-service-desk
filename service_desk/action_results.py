@@ -17,8 +17,10 @@ def kind(article, instruction):
 
 
 def interpret(action_type, text):
-    q = text.casefold().strip(' .!')
+    q = text.casefold().strip(' .!?')
     if q in {'проблема устранена','всё заработало','все заработало','теперь работает'}:
+        return 'resolved'
+    if action_type == 'remediation' and q in {'помогло', 'сработало'}:
         return 'resolved'
     if action_type == 'information':
         if q in {'не отображается','нет ошибки','ошибки нет','не знаю','не могу определить','нет информации','не отображаются','не помогло','ничего не изменилось','выполнил','выполнила','сделал','сделала'}:
@@ -40,7 +42,7 @@ def interpret(action_type, text):
 
 def interpret_pending(action, text):
     """Recognize explicit evidence only for the outstanding instruction."""
-    q = text.casefold().strip(' .!')
+    q = text.casefold().strip(' .!?')
     instruction = action.instruction.casefold()
     if 'повторно подключить vpn' in instruction and re.fullmatch(r'переподключил(?:а|ся|ась)?(?: vpn)?,? (?:но )?(?:не помогло|ничего не изменилось|проблема осталась)', q):
         return 'not_resolved'

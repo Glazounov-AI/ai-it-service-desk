@@ -38,3 +38,9 @@ D38: live retest подтверждён пользователем. D10–13 и 
 | D49 | Открыт: p95 локальной диагностики | F6 A/B |
 
 Условный GO диагностического этапа, не окончательная приёмка производительности.
+
+## F5C.3 corrective candidate (pending live verification)
+D50 Windows clarification: punctuation normalization and explicit rule. D51 positive remediation result: typed resolution and evidence. D52 neutral shared-resource title. D53 ambiguous phone: explicit clarification, MFA context required. D54–D56 profile prompt procedure completeness, no false promises, permission constraints; live semantic verification required. TS-004 and TS-014 strengthened. No defect is closed by this patch alone.
+
+## F5C.3 CLOSE — 30.11.2026
+D50–D53 закрыты в контрольных сценариях TS-010/030/015/033. D54–D56 закрыты только для локальных процедур (16 online + 16 offline); свободная генерация остаётся ограничением. D39/D42/D49 — F6; D43 — F7; D48 проявление устранено сменой транспорта, первопричина не доказана.

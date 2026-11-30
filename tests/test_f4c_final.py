@@ -22,7 +22,7 @@ def send(c,url,q):
 
 @pytest.mark.parametrize('replies,expected',[(['Да','Да'],'resolved'),(['Да','Нет'],'ticket_draft_ready'),(['Нет'],'ticket_draft_ready'),(['Да','Не помогло'],'ticket_draft_ready'),(['Да','Не знаю','Не знаю'],'ticket_draft_ready')])
 def test_mfa(client,replies,expected):
-    url=start(client); send(client,url,'Сменил телефон')
+    url=start(client); send(client,url,'Сменил телефон, не могу подтвердить MFA')
     for q in replies: send(client,url,q)
     assert client.get(url).json()['status']==expected
     actions=client.get(url+'/diagnostic-case').json()['actions']

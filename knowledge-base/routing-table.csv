@@ -25,5 +25,5 @@ HARDWARE;DISPLAY;Проблема с монитором или изображе�
 NETWORK;WIFI;Нет подключения к корпоративной Wi-Fi-сети;Network;yes;conditional;normal;Стандартная диагностика Wi-Fi не решила проблему
 NETWORK;LAN;Нет подключения по проводной сети;Network;yes;conditional;normal;Проверка кабеля подключения и сетевого адаптера не решила проблему
 NETWORK;INTERNET;Нет доступа в интернет;Network;yes;conditional;normal;Проблема не локализована на рабочей станции или затрагивает нескольких пользователей
-NETWORK;SHARED_RESOURCE;Недоступен сетевой ресурс;Network;yes;conditional;normal;Сетевое подключение работает но ресурс остаётся недоступен
+NETWORK;SHARED_RESOURCE;Обращение по сетевому ресурсу;Network;yes;conditional;normal;Сетевое подключение работает но ресурс остаётся недоступен
 OTHER;UNKNOWN;Проблема не относится к известной категории;Service Desk;no;conditional;normal;Нет подходящей категории или статьи Knowledge Base

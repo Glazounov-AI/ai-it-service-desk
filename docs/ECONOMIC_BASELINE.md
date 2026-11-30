@@ -54,3 +54,9 @@ Benchmark reports will supply per-operation latency and reported token totals. P
 | retrieve | 10 | 0 | 0 | 240 | 11442.77 |
 
 Источник: F5C2_R3_results.zip, четыре прогона 10/1. Не суммировать с предыдущими выборками для прогноза. Для F7 использовать средние по типу операции, разделять модели, учитывать неизвестный расход и долю отказов. R5 локальный/offline расход 0; инфраструктурные расходы не нулевые. Тарифы и объёмы пока не установлены.
+
+## F5C.3 initial sequential quality run
+Service Desk: 3525 input, 167 output, 0 embedding = 3692 reported tokens. RAG: 48653 input, 1660 output, 0 embedding = 50313. Total reported 54005; 16 exact RAG responses average 3144.56 tokens. This is test consumption, not production traffic. Final rerun to be recorded separately.
+
+## F5C.3 final / CLOSE
+Предыдущий прямой генеративный прогон: 50877 input + 1721 output = 52598, 16 ответов. CLOSE: {'input_tokens': 2230, 'output_tokens': 98, 'embedding_tokens': 0}; 43 ответов, 3 классификации LLM, 40 локальных. 32 выдачи процедур — 0 токенов. Не суммировать разные режимы как производственный трафик. F7: тарифы, доли сценариев, неизвестные расходы, инфраструктура и резерв.

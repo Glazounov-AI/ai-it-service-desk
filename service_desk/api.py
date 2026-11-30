@@ -1,3 +1,4 @@
+from .procedures import render_procedure
 from .performance import db_call, monitor_loop, HttpTiming
 from .access_control import load_credentials, authenticate
 from .observability import install
@@ -42,7 +43,7 @@ def create_app(settings: Settings | None = None, transport=None):
     async def access_control(request, call_next):
         credentials = getattr(request.app.state, "credentials", None)
         path = request.url.path
-        if credentials is not None and (path == "/consult" or path == "/sessions" or path.startswith("/sessions/") or path == "/identity"):
+        if credentials is not None and (path == "/consult" or path == "/sessions" or path.startswith("/sessions/") or path == "/identity" or path == "/procedures" or path.startswith("/procedures/")):
             header = request.headers.get("Authorization", "")
             identity = authenticate(credentials, header[7:] if header.startswith("Bearer ") else "")
             if identity is None:
@@ -75,6 +76,16 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.get('/health')
     async def health():
         return {'status': 'ok', 'service': 'ai-it-service-desk'}
+
+    @app.get('/procedures/{article_id}', response_model=RagResponse)
+    async def procedure(article_id: str, request: Request):
+        service = request.app.state.consultation
+        if not service.rag.settings.local_procedures:
+            raise HTTPException(status_code=404, detail="Procedure not found")
+        article = next((a for a in service.articles.values() if a['article_id'] == article_id), None)
+        if article is None:
+            raise HTTPException(status_code=404, detail="Procedure not found")
+        return render_procedure(article)
 
     @app.post('/consult', response_model=RagResponse)
     async def consult(body: ConsultationRequest, request: Request):

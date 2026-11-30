@@ -21,6 +21,8 @@ class Classifier:
         self.clarifications = [(re.compile(r['pattern'], re.I), r['question']) for r in config.get('clarifications', [])]
 
     def classify(self, text, flags=()):
+        if re.fullmatch(r'(?:где (?:мне )?изменить (?:эту )?настройку windows|(?:сменил[а]?|поменял[а]?|заменил[а]?) телефон)[.!? ]*', text, re.I):
+            return Classification(domain='it_support', confidence=1.0, method='rules', needs_clarification=True, clarification_question=next((q for p,q in self.clarifications if p.search(text)), 'Уточните задачу.'), safety_flags=list(flags))
         matches = {pair for pair, pattern in self.rules if pattern.search(text)}
         if len(matches) == 1:
             pair = next(iter(matches))

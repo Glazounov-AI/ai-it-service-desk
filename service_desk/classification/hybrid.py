@@ -31,6 +31,8 @@ async def refine(rag, classifier, safe, baseline, context):
         return result
     if safe.flags:
         return finish('safety_blocked')
+    if baseline.needs_clarification and baseline.method == 'rules' and baseline.confidence == 1.0:
+        return finish('explicit_clarification')
     if not rag.settings.generation_enabled:
         return finish('generation_disabled')
     if not baseline.needs_clarification:

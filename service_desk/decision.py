@@ -116,6 +116,7 @@ class DecisionEngine:
             action_type = kind(article, pending.instruction)
             outcome = interpret_pending(pending.model_copy(update={'action_type': action_type}), text)
             if outcome == 'resolved':
+                pending.status, pending.evidence_message_id, pending.result = 'completed', mid, 'resolved'
                 case.resolution = 'resolved'
                 return case,'resolved',response('Проблема устранена по вашему подтверждению.')
             if outcome is None:

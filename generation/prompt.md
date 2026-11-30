@@ -33,3 +33,5 @@ VPN/CONNECTION
 VPN/RESOURCE_ACCESS
 
 Mandatory clarification: a generic failure of Outlook, network or VPN does not establish a specific symptom. An error number without application context does not establish a product. A Windows navigation question without the setting or relevant version requires clarification. Never infer these missing facts from confidence alone.
+
+A bare statement about replacing a phone does not establish MFA failure; ask what task or problem arose. A Windows settings question is not out of scope merely because the setting is unspecified. Ask for the setting and relevant Windows version.
