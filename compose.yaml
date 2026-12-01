@@ -1,0 +1,40 @@
+name: ai-it-service-desk
+services:
+  ai-it-service-desk:
+    build: .
+    image: ai-it-service-desk:f6a-p1
+    restart: unless-stopped
+    env_file: .env.docker
+    environment:
+      SERVICE_DESK_DB_PATH: /data/service_desk.db
+      SERVICE_DESK_USERS_FILE: /run/config/users.json
+      SERVICE_DESK_RAG_URL: http://rag-assistant:9991
+      SERVICE_DESK_MANAGED_DIAGNOSTICS: "true"
+      SERVICE_DESK_DIAGNOSTIC_LOOKUP: local
+      SERVICE_DESK_TARGETED_CONSULTATION: "true"
+      SERVICE_DESK_EXACT_CONSULTATION: "true"
+      SERVICE_DESK_LOCAL_PROCEDURES: "true"
+      SERVICE_DESK_GENERATION_ENABLED: "true"
+    ports:
+      - "127.0.0.1:9992:9992"
+    volumes:
+      - app-data:/data
+      - ${SERVICE_DESK_USERS_HOST_FILE:?Set SERVICE_DESK_USERS_HOST_FILE}:/run/config/users.json:ro
+    networks:
+      - shared
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9992/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  app-data:
+networks:
+  shared:
+    external: true
+    name: glazounov-ai

@@ -10,3 +10,6 @@ __pycache__/
 .pytest_cache/
 data/
 !.env.example
+
+.env.docker
+/secrets/
