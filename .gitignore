@@ -13,3 +13,4 @@ data/
 
 .env.docker
 /secrets/
+/ci-results/
