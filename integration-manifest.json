@@ -1,0 +1,7 @@
+{
+  "format_version": 1,
+  "package_id": "it-service-desk",
+  "package_version": "1.0.0",
+  "retrieval_profiles": "profiles",
+  "generation_profiles": "generation/profiles"
+}

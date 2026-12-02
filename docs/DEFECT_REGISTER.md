@@ -44,3 +44,6 @@ D50 Windows clarification: punctuation normalization and explicit rule. D51 posi
 
 ## F5C.3 CLOSE — 30.11.2026
 D50–D53 закрыты в контрольных сценариях TS-010/030/015/033. D54–D56 закрыты только для локальных процедур (16 online + 16 offline); свободная генерация остаётся ограничением. D39/D42/D49 — F6; D43 — F7; D48 проявление устранено сменой транспорта, первопричина не доказана.
+
+## F6A-P2.1 CLOSE — 02.12.2026
+D57: closed locally — no mandatory consumer repository mounts; standalone and two-package Compose acceptance passed. D58: closed locally — installed package permissions corrected and verified in Windows/Docker. Linux VPS migration and permissions verification pending. E04 external connection failures retained as test incidents, not new application defects. D39/D42/D49 remain open.
