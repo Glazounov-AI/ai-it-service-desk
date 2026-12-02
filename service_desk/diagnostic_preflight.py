@@ -25,8 +25,8 @@ def preflight(safe, baseline, case, status):
         from .action_results import interpret_pending
         pending = next((a for a in case.actions if a.status == 'suggested'), None)
         outcome = interpret_pending(pending, safe.text) if pending and pending.action_type else None
-        if outcome in {'information_reported','information_unavailable','check_positive','check_negative','not_resolved','resolved'}:
-            return baseline.model_copy(update=dict(domain='it_support', category=case.category, subcategory=case.subcategory, priority=case.priority, intent='confirm_resolution' if outcome == 'resolved' else 'report_failure' if outcome == 'not_resolved' else 'provide_details', confidence=1.0, method='rules', needs_clarification=False, clarification_question=None, kb_available=True, generation_reason='diagnostic_preflight'))
+        if outcome in {'information_reported','information_unavailable','check_positive','check_negative','not_resolved','resolved','unknown','not_performed'}:
+            return baseline.model_copy(update=dict(domain='it_support', category=case.category, subcategory=case.subcategory, priority=case.priority, intent='confirm_resolution' if outcome == 'resolved' else 'report_failure' if outcome == 'not_resolved' else 'report_completed_step' if outcome == 'unknown' else 'provide_details', confidence=1.0, method='rules', needs_clarification=False, clarification_question=None, kb_available=True, generation_reason='diagnostic_preflight'))
     if baseline.domain == 'out_of_scope':
         return None
     resolved = re.fullmatch(r'проблема устранена|всё заработало|все заработало|теперь работает', q)

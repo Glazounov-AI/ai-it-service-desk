@@ -1,4 +1,4 @@
-"""Typed results for the current trusted KB instructions; no free-text inference."""
+"""Conservative typed results for the current trusted KB instructions."""
 import re
 
 # Ordered types correspond to the versioned CSV instructions.
@@ -42,6 +42,8 @@ def interpret(action_type, text):
 
 def interpret_pending(action, text):
     """Recognize explicit evidence only for the outstanding instruction."""
+    if "?" in text:
+        return None
     q = text.casefold().strip(' .!?')
     instruction = action.instruction.casefold()
     if 'повторно подключить vpn' in instruction and re.fullmatch(r'переподключил(?:а|ся|ась)?(?: vpn)?,? (?:но )?(?:не помогло|ничего не изменилось|проблема осталась)', q):
@@ -54,4 +56,52 @@ def interpret_pending(action, text):
         return 'information_reported'
     if q.startswith('переподключился') and 'повторно подключить vpn' not in instruction:
         return None
-    return interpret(action.action_type, text)
+    result = _natural_result(action, text)
+    return result if result is not None else interpret(action.action_type, text)
+
+# Explicit past-tense reports, bound to the outstanding instruction. Full matches
+# deliberately exclude questions, future plans, quotations and unrelated actions.
+_ACTION_REPORTS = (
+    (r'закрыть все процессы outlook', r'закрыл[а]? (?:все )?процессы outlook'),
+    (r'(?:повторно запустить|перезапустить) outlook', r'(?:повторно запустил[а]?|перезапустил[а]?) outlook'),
+    (r'перезагрузить компьютер', r'перезагрузил[а]? компьютер'),
+    (r'повторно запустить vpn-клиент', r'(?:повторно запустил[а]?|перезапустил[а]?) vpn-клиент'),
+    (r'повторно подключить vpn', r'переподключил[а]? vpn|переподключил(?:ся|ась)'),
+    (r'переподключить кабель', r'переподключил[а]? (?:сетевой )?кабель'),
+    (r'повторить печать', r'повторил[а]? печать'),
+    (r'отключить и снова включить wi-fi', r'выключил[а]? и снова включил[а]? wi-fi'),
+    (r'открыть приложение authenticator', r'открыл[а]? (?:приложение )?authenticator'),
+)
+
+
+def _natural_result(action, text):
+    q = re.sub(r'\s+', ' ', text.casefold().replace('ё', 'е').strip())
+    if '?' in q:
+        return None
+    q = q.rstrip('.! ')
+    q = re.sub(r'^я ', '', q)
+    if re.fullmatch(r'(?:еще не пробовал[а]?|еще не выполнил[а]?|не смог(?:ла)? выполнить(?: (?:это|действие|этот шаг))?|не выполнил[а]?|не удалось выполнить)(?:[,.; —–-]+не помогло)?', q):
+        return 'not_performed'
+    if action.action_type == 'remediation':
+        reports = [r'(?:выполнил[а]?|сделал[а]?)(?: (?:это|действие|этот шаг))?']
+        reports += [report for instruction, report in _ACTION_REPORTS
+                    if re.search(instruction, action.instruction.casefold())]
+        for report in reports:
+            match = re.fullmatch(rf'(?:{report})(?:[,.; —–-]+(?:но )?(?P<result>это не помогло|не помогло|ничего не изменилось|проблема осталась|проблема сохраняется|все заработало|проблема устранена|теперь работает|помогло))?', q)
+            if match:
+                result = match.group('result')
+                if result is None:
+                    return 'unknown'
+                return 'resolved' if result in {'все заработало','проблема устранена','теперь работает','помогло'} else 'not_resolved'
+    elif action.action_type == 'check':
+        if re.fullmatch(r'проверил[а]?(?:[,.; —–-]+(?:и )?)(?:да|есть|доступен|доступна|работает|включен|подключен)', q):
+            return 'check_positive'
+        if re.fullmatch(r'проверил[а]?(?:[,.; —–-]+(?:и )?)(?:нет|не работает|недоступен|недоступна|не подключен|не включен|не отображается)', q):
+            return 'check_negative'
+    elif action.action_type == 'information':
+        if re.fullmatch(r'(?:проверил[а]?|посмотрел[а]?)[,.; —–-]+(?:ошибки нет|нет ошибки|не отображается|не могу определить)', q):
+            return 'information_unavailable'
+        match = re.fullmatch(r'(?:проверил[а]?|посмотрел[а]?)[,.; —–-]+(.+)', q)
+        if match and interpret('information', match.group(1)) == 'information_reported':
+            return 'information_reported'
+    return None

@@ -47,3 +47,6 @@ D50–D53 закрыты в контрольных сценариях TS-010/030
 
 ## F6A-P2.1 CLOSE — 02.12.2026
 D57: closed locally — no mandatory consumer repository mounts; standalone and two-package Compose acceptance passed. D58: closed locally — installed package permissions corrected and verified in Windows/Docker. Linux VPS migration and permissions verification pending. E04 external connection failures retained as test incidents, not new application defects. D39/D42/D49 remain open.
+
+## D59 — 02.12.2026 (corrective candidate)
+Reproduced before and after GHCR update: explicit Outlook action + failure was not recognized; 818/819 generation tokens, action repeated. Shared pending-action parser extended with bounded explicit result patterns, action-bound reports, and noncompletion handling; preflight reuses it. Noncompletion does not mark evidence as completed; repeated noncompletion follows bounded escalation. Existing MFA special workflow unchanged. Automated regression: 255 passed on Python 3.13.5. Python 3.14.4, CI and live container acceptance pending. Not closed until verified. Arbitrary paraphrases remain unsupported; no unrestricted inference from LLM intent.

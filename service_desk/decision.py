@@ -119,6 +119,12 @@ class DecisionEngine:
                 pending.status, pending.evidence_message_id, pending.result = 'completed', mid, 'resolved'
                 case.resolution = 'resolved'
                 return case,'resolved',response('Проблема устранена по вашему подтверждению.')
+            if outcome == 'not_performed':
+                pending.unrecognized_replies += 1
+                if pending.unrecognized_replies >= 2:
+                    case.missing_information.append(pending.instruction)
+                    return escalate('Действие не выполнено; требуется помощь специалиста.')
+                return case, status, response('Действие пока не выполнено. Если можете безопасно выполнить его, сообщите результат. Если не получается, сообщите об этом.')
             if outcome is None:
                 # Count consecutive unrecognized replies to this same action.
                 attempts = pending.unrecognized_replies + 1
