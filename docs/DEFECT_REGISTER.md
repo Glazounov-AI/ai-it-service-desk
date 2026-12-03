@@ -50,3 +50,6 @@ D57: closed locally — no mandatory consumer repository mounts; standalone and 
 
 ## D59 — 02.12.2026 (corrective candidate)
 Reproduced before and after GHCR update: explicit Outlook action + failure was not recognized; 818/819 generation tokens, action repeated. Shared pending-action parser extended with bounded explicit result patterns, action-bound reports, and noncompletion handling; preflight reuses it. Noncompletion does not mark evidence as completed; repeated noncompletion follows bounded escalation. Existing MFA special workflow unchanged. Automated regression: 255 passed on Python 3.13.5. Python 3.14.4, CI and live container acceptance pending. Not closed until verified. Arbitrary paraphrases remain unsupported; no unrestricted inference from LLM intent.
+
+## D59 CLOSE — 03.12.2026
+255/255 Python 3.14.4 local and CI PASS. GHCR c454217 HTTP acceptance PASS: original expanded Outlook failure recognized locally, KB-007:1 completed/not_resolved, KB-007:2 suggested, no unrecognized replies, no reported tokens. Closed for tested scope; arbitrary paraphrases remain limited. D39/D42/D49 open; D43 F7.

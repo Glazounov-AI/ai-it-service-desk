@@ -63,3 +63,6 @@ Service Desk: 3525 input, 167 output, 0 embedding = 3692 reported tokens. RAG: 4
 
 ## F6A-P2.1 — отдельные измерения (02.12.2026)
 Источник: results_E/p21e72a80692/report_R1.json. 1913 input + 136 output + 25 embedding = 2074 зарегистрированных токена. Не включены индексация, неизвестный расход отказов и отсутствующая в JSON вторая попытка E04. Межсервисный retrieve: 7 embedding, 445.72 ms; support cold query: 435/68/8, 9042.83 ms; cache: 0, 11.31 ms; classifier: 739/34/0, 1891.83 и 1651.93 ms; portfolio count: 0, 17.94 и 9.28 ms. После восстановления конфигурации отдельная выборка: 739/34/2 = 775 токенов, generation server time 2609.95 ms. Не смешивать с нагрузочными выборками, не считать p95 или полным биллингом. Тарифы и объём трафика — F7.
+
+## F6A-P3.3 / D59 — 03.12.2026
+Baseline retrieval and after_update: each 7 embedding tokens, 0 input/output. Local consult 0. D59 before fix on first GHCR SD: 784 input + 34 output = 818; old SD: 784 + 35 = 819 (console report, old_case JSON contains no usage). Fixed: empty usage and generation_http_status null, rules/preflight, no reported tokens. Reduction 100% for this one tested turn, not all traffic; no price or annual extrapolation without scenario shares. Source F6A_P33_results.zip. No measured latency distribution or full provider billing.
