@@ -46,6 +46,11 @@ def interpret_pending(action, text):
         return None
     q = text.casefold().strip(' .!?')
     instruction = action.instruction.casefold()
+    if 'запущен ли vpn-клиент' in instruction:
+        if re.fullmatch(r'(?:vpn-клиент )?запущен(?:,? но (?:не устанавливается соединение|не подключается))?', q):
+            return 'check_positive'
+        if re.fullmatch(r'(?:vpn-клиент )?не запущен', q):
+            return 'check_negative'
     if 'повторно подключить vpn' in instruction and re.fullmatch(r'переподключил(?:а|ся|ась)?(?: vpn)?,? (?:но )?(?:не помогло|ничего не изменилось|проблема осталась)', q):
         return 'not_resolved'
     if 'состояние connected' in instruction and re.fullmatch(r'vpn показывает connected', q):

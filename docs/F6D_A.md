@@ -1,0 +1,1 @@
+Public access opt-in. Set SERVICE_DESK_PUBLIC_ACCESS=true and SERVICE_DESK_PUBLIC_ORIGIN=https://your-host (exact origin). Existing credentials required. Secure cookies require HTTPS. Single worker only. IP limit uses peer address; configure trusted proxy correctly. Expired cookie cannot recover old history. No cross-device recovery. Fixed-window limits.

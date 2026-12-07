@@ -1,0 +1,1 @@
+Operator uses independent SHA-256 token configured in SERVICE_DESK_OPERATOR_TOKEN_SHA256. Single operator identity, no notifications. UI /operator. Status and notes audited in ticket_events. HTTPS required in production. Apply after A and B.
