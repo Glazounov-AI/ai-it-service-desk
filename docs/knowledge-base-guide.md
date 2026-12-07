@@ -301,7 +301,7 @@ Existing regression scenarios should be rerun when a Knowledge Base change could
 
 ## 14. Current Limitations
 
-The current Knowledge Base is a prototype dataset and does not represent complete enterprise IT support coverage.
+The current Knowledge Base is a limited reference dataset and does not represent complete enterprise IT support coverage.
 
 Some request types may exist in the routing structure without a corresponding troubleshooting article.
 
@@ -608,7 +608,7 @@ Tests
 
 ## 14. Текущие ограничения
 
-Текущая Knowledge Base является набором данных прототипа и не представляет полное покрытие корпоративной IT-поддержки.
+Текущая Knowledge Base является ограниченным справочным набором данных и не представляет полное покрытие корпоративной IT-поддержки.
 
 Некоторые типы запросов могут присутствовать в структуре маршрутизации без соответствующей статьи диагностики.
 

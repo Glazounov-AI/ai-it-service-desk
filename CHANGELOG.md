@@ -1,6 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [Unreleased] — target 1.1.0
+
+- Managed diagnostics, separate RAG integration, local approved procedures and protected service API.
+- Automatic public browser sessions, internal ticket registration, password-protected operator workspace, polling and request deduplication.
+- VPS deployment, HTTPS, trusted proxy, automated cold backup and isolated restore.
+- F6D acceptance: 261 tests, 18 browser checks, 13 Nginx checks, 5 deduplication checks, 6 restored SQLite databases.
+- Consolidated current documentation; historical reports retained in Git and indexed in docs/archive.
+- Final release tag and CI pending.
 
 ## [1.0.0] - 2026-10-01
 

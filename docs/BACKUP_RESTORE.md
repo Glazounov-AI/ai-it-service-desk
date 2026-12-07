@@ -1,23 +1,14 @@
-# Backup and restore — F6A-P2
-
-Run on Linux with Bash, Docker Compose, GNU coreutils and curl. Run from project root. Do not run deployment or backup operations concurrently. Backup stops only ai-it-service-desk; dependent requests may fail during the stop. Restart and check health afterwards.
+# Резервирование и восстановление
+Production: `/usr/local/sbin/ai-vps-backup`, systemd `ai-vps-backup.service` и `ai-vps-backup.timer`, ежедневно 03:00 UTC. Активные каталоги определяются по Compose working_dir контейнеров. Холодный backup останавливает оба приложения, архивирует конфигурацию и оба тома, запускает сервисы, проверяет HTTP health и SHA256. Не совмещать с развёртыванием. Хранение: `/opt/backups/automatic/daily` (7) и weekly (4); первый успешный архив недели. Ручные архивы не удаляются. Архив содержит секреты: root-only, переносить off-host в защищённом виде. SHA256 проверяет целостность, не подлинность. Шифрование автоматического архива не подтверждено.
 
 ```sh
-bash scripts/backup.sh /secure/backups/ai-it-service-desk
-bash scripts/healthcheck.sh
-bash scripts/restore.sh /secure/backups/ai-it-service-desk/ARCHIVE.tar.gz ai-it-service-desk_restore_test01
+sudo systemctl start ai-vps-backup.service
+sudo systemctl show ai-vps-backup.service -p Result -p ExecMainStatus
+sudo journalctl -u ai-vps-backup.service -n 35 --no-pager
+sudo systemctl list-timers ai-vps-backup.timer --all
 ```
+Проверенный архив: `ai-vps-20261207T094604Z.tar.gz`, около 7 секунд полный цикл, не измеренный downtime. Внутри config.tar.gz, rag-assistant-volume.tar.gz, ai-it-service-desk-volume.tar.gz, SHA256SUMS. Проверять внешний .sha256 и внутренний SHA256SUMS.
 
-Backup includes the complete named data volume, not host configuration, credentials, source tree or images. Preserve those separately using encrypted restricted storage and record matching Git commits/image digests. SHA256 detects corruption, not malicious replacement. Copy backups off-host securely. No automated retention or encryption in this package. Never expose backup directories publicly.
+Восстановление: распаковать доверенный архив в отдельный root-only каталог; проверить суммы; извлечь каждый volume отдельно. SQLite WAL проверять на writable изолированной копии (`PRAGMA integrity_check`, для SD также `foreign_key_check`). Не перезаписывать production. Проверить наличие обоих compose.delivery.yaml в config.tar.gz. Для полноценного запуска использовать отдельный проект/сеть/порт, согласованные credentials и образы. Полное восстановление VPS с нуля не испытано; RPO/RTO не измерены. После проверки удалить временные копии.
 
-Restore creates a new volume only; it refuses existing volumes. Failed extraction may leave a partial isolated volume; inspect and remove only that volume before retrying. Do not use an untrusted archive. To test the restored data, launch an isolated application with a separate Compose project/network and port, matching configuration and restored volume. Do not attach it to the live service network. Compare database integrity and application results before considering a production switch. Production cutover is deferred to F6C.
-
-Windows: scripts require a Linux shell with Docker access (e.g. WSL with Docker Desktop integration); native PowerShell does not execute Bash. Git Bash with Docker access was tested on Windows with MSYS_NO_PATHCONV=1 and MSYS2_ARG_CONV_EXCL=*; restrict backup access using Windows ACLs. Linux VPS acceptance remains pending.
-
-## Acceptance (2026-12-02)
-
-Cold backup, independent SHA256 verification, isolated restore, overwrite rejection (exit 1), SQLite integrity and application-level recovery passed on Docker Desktop. Service Desk WAL integrity was checked with the isolated volume writable; read-only mount failed. Keep matching configuration, credentials and source materials separately. Do not run restore concurrently against the same target name.
-
-## F6A-P2.1 — integration configuration
-
-In addition to /data, preserve installed package directories, original package archives, client/user credential files, .env.docker and matching image/commit identifiers in restricted encrypted off-host storage. The Windows test archived packages and clients.json, restored 27 files with matching SHA256, verified both manifests and launched RAG with restored mounts and existing test volume. Portfolio, retrieve and generate returned HTTP200. Full clean Linux recovery remains F6C. Do not treat hashes as authentication or store credentials in Git. Restore secrets separately; verify permissions for UID 10001. See MIGRATION.md.
+Для отдельного SD доступны `bash scripts/backup.sh /secure/backups/ai-it-service-desk`, `bash scripts/healthcheck.sh`, `bash scripts/restore.sh /secure/backups/ai-it-service-desk/ARCHIVE.tar.gz ai-it-service-desk_restore_test01`. Эти скрипты не заменяют полный VPS backup; restore создаёт новый volume, не перезаписывает существующий.

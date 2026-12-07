@@ -1,6 +1,6 @@
 # Economic baseline — F5B acceptance, 2026-11-27
 
-Measured local integration results, not production forecasts. Python 3.14.4 Windows acceptance. Sources: RAG docs/F5B.1.md; Service Desk docs/F5B.2-final.md; original JSON reports retained separately in _test_data. Do not sum overlapping experiments.
+Measured local integration results, not production forecasts. Python 3.14.4 Windows acceptance. Sources: RAG docs/F5B.1.md; Service Desk historical docs/F5B.2-final.md at commit 541cef6; original JSON reports retained separately in _test_data. Do not sum overlapping experiments.
 
 ## F5B.1 — RAG API comparison
 
@@ -34,11 +34,7 @@ Reduction 57.30% by token count, not currency. Local T14 HTTP504 at 28007 ms: un
 
 ## F7 calculation inputs (not yet measured)
 
-Monthly volume N, scenario shares summing to 1, model-specific input/output/embedding prices per million tokens, retry and failure costs, hosting/storage/backups, maintenance, currency conversion, reserve. Monthly variable cost = N * sum(scenario_share * (input*input_price + output*output_price + embedding*embedding_price)/1000000), separating models where prices differ. Annual cost = 12 * monthly recurring cost + one-time cost + reserve (define reserve basis explicitly). Local inference token cost zero does not imply zero operating cost. Record tariff date and source. No traffic mix or prices assumed here. Add F5C measured percentiles and concurrency results later.
-
-## F5C.2 — pending measurements
-
-Benchmark reports will supply per-operation latency and reported token totals. Provider call counts require stage logs; failed-call usage remains unknown. No new measured values or tariffs yet.
+Monthly volume N, scenario shares summing to 1, model-specific input/output/embedding prices per million tokens, retry and failure costs, hosting/storage/backups, maintenance, currency conversion, reserve. Monthly variable cost = N * sum(scenario_share * (input*input_price + output*output_price + embedding*embedding_price)/1000000), separating models where prices differ. Annual cost = 12 * monthly recurring cost + one-time cost + reserve (define reserve basis explicitly). Local inference token cost zero does not imply zero operating cost. Record tariff date and source. No traffic mix or prices assumed here. Separate measured samples below; no final production SLA.
 
 ## F5C.2 — первоначальная нагрузка
 
@@ -56,7 +52,7 @@ Benchmark reports will supply per-operation latency and reported token totals. P
 Источник: F5C2_R3_results.zip, четыре прогона 10/1. Не суммировать с предыдущими выборками для прогноза. Для F7 использовать средние по типу операции, разделять модели, учитывать неизвестный расход и долю отказов. R5 локальный/offline расход 0; инфраструктурные расходы не нулевые. Тарифы и объёмы пока не установлены.
 
 ## F5C.3 initial sequential quality run
-Service Desk: 3525 input, 167 output, 0 embedding = 3692 reported tokens. RAG: 48653 input, 1660 output, 0 embedding = 50313. Total reported 54005; 16 exact RAG responses average 3144.56 tokens. This is test consumption, not production traffic. Final rerun to be recorded separately.
+Service Desk: 3525 input, 167 output, 0 embedding = 3692 reported tokens. RAG: 48653 input, 1660 output, 0 embedding = 50313. Total reported 54005; 16 exact RAG responses average 3144.56 tokens. This is test consumption, not production traffic. Final rerun is recorded below.
 
 ## F5C.3 final / CLOSE
 Предыдущий прямой генеративный прогон: 50877 input + 1721 output = 52598, 16 ответов. CLOSE: {'input_tokens': 2230, 'output_tokens': 98, 'embedding_tokens': 0}; 43 ответов, 3 классификации LLM, 40 локальных. 32 выдачи процедур — 0 токенов. Не суммировать разные режимы как производственный трафик. F7: тарифы, доли сценариев, неизвестные расходы, инфраструктура и резерв.

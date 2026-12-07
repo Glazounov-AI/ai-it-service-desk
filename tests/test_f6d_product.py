@@ -18,6 +18,7 @@ def app(tmp_path, monkeypatch):
     users.write_text(json.dumps([{'id':'service','sha256':sha('service-test')}]))
     monkeypatch.setenv('SERVICE_DESK_PUBLIC_ACCESS','true')
     monkeypatch.setenv('SERVICE_DESK_PUBLIC_ORIGIN',ORIGIN)
+    monkeypatch.setenv("SERVICE_DESK_OPERATOR_ORIGIN", ORIGIN)
     from service_desk.operator_auth import password_hash
     monkeypatch.setenv('SERVICE_DESK_OPERATOR_PASSWORD_HASH',password_hash('operator-test'))
     return create_app(Settings(db_path=str(tmp_path/'db'), users_file=str(users), managed_diagnostics=True), httpx.MockTransport(lambda r: httpx.Response(500)))

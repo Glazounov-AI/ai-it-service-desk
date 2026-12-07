@@ -50,7 +50,7 @@ def create_app(settings: Settings | None = None, transport=None):
             async with monitor_loop():
                 yield
 
-    app = FastAPI(title='AI IT Service Desk — development API', version='1.1.0.dev3', lifespan=lifespan)
+    app = FastAPI(title='AI IT Service Desk', version='1.1.0', lifespan=lifespan)
 
     @app.middleware("http")
     async def access_control(request, call_next):

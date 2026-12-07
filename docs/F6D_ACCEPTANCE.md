@@ -1,9 +1,17 @@
-# F6D integration acceptance (candidate)
+# Приёмка F6D — 07.12.2026
+Принятый commit 541cef643df1153cc535e67402990b85e40e786f, образ ai-it-service-desk:f6d-541cef6. Источник новых результатов — предоставленные разработчиком журналы и браузерная приёмка.
 
-Apply after A, B, C. Python 3.14.4 remains target. Existing service credentials and RAG unchanged. SQLite additive schema. New tests exercise cookie issuance, CSRF, ownership, idempotent registration, operator transitions, audit, revocation, restart and case limits.
+| Проверка | Результат |
+|---|---|
+| Локальная регрессия | 261/261 |
+| Windows shutdown | PASS |
+| Внешняя браузерная приёмка | 18/18 |
+| Nginx | 13/13 |
+| SQLite production | integrity ok, FK 0 |
+| IP bootstrap | реальный адрес, подмена XFF отклонена |
+| Автоматический backup | PASS, SHA256 |
+| Изолированное восстановление | 6/6 SQLite, FK 0 для SD |
+| Дедупликация | 5/5: повтор регистрации, оператор, закрытие, 8 параллельных повторов, integrity |
+| Контейнеры | оба healthy |
 
-Production: configure SERVICE_DESK_PUBLIC_ACCESS=true, SERVICE_DESK_PUBLIC_ORIGIN=https://<actual-host>, SERVICE_DESK_OPERATOR_TOKEN_SHA256=<sha256 of a strong independent random token> in the server-only env file. Keep service users configured. Single worker. TLS reverse proxy, no public direct backend port. Never commit tokens. IP issuance limits currently use ASGI peer address; validate proxy configuration before enabling. Operator comments are visible to the client; do not enter internal secrets. Logout/expiry permanently loses anonymous access; no cross-device recovery. Notifications and client replies to operator questions are not implemented. Do not mark D63–D65 closed until actual acceptance and audit wording confirmed.
-
-Before deployment: run full pytest and CI; verify actual browser bootstrap, history selection, registration and operator status/comment visibility; verify two isolated browsers; check HTTPS and cookie flags; verify service bearer regression. Back up SQLite using SQLite online backup or stopped application and verify restore; record current image digest and configuration; deploy candidate to staging first. Verify rollback with backup in staging before production. Do not overwrite live DB with test data.
-
-Record functional outcomes: resolved diagnostic scenarios, successful registrations, specialist-visible registered tickets, successful status/result visibility, and failures. No production metrics claimed yet.
+Браузер: автоматическая сессия, AI-ответ, F5, регистрация и номер, неверный/верный пароль, F5 оператора, polling, сохранение выбора/фильтра/комментария, предложение решения, получение клиентом, сохранение ввода/фокуса/прокрутки, отклонение, закрытие, изоляция браузеров и logout. Восстановлено: 4 sessions, 18 messages, 3 diagnostic_cases, 1 registered_ticket, 5 ticket_events, 4 ticket_requests. Незарегистрированные обращения присутствуют в production SQLite. Дедупликация проверена оригинальным Tickets из production-образа на копии БД с упрощённым адаптером, не через полный HTTP-стек. См. [ограничения](DEFECT_REGISTER.md).

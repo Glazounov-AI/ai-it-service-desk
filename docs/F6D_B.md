@@ -1,1 +1,0 @@
-Registration is explicit and idempotent. Existing draft and diagnostic records remain authoritative. New tables are additive. Apply after A. Client sees number and status on refresh. No contact collection or messaging in this candidate.
