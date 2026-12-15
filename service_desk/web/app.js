@@ -1,4 +1,5 @@
 'use strict';
+let pendingTicket=null, polling=false, revision=0;
 const $ = id => document.getElementById(id);
 const key = 'service-desk-session-v1';
 const terminal = new Set(['resolved','escalation_required','ticket_draft_ready','closed']);
@@ -25,7 +26,7 @@ function controls(){
   $('quick').hidden=!!ticket||!active||session.status!=='awaiting_result';
   $('quick').querySelectorAll('button').forEach(b=>{b.disabled=busy||!active; b.hidden=pendingType==='information'?b.dataset.answer!=='Не отображается'&&b.dataset.answer!=='Нет информации'&&b.dataset.answer!=='Проблема устранена': ['Не отображается','Нет информации'].includes(b.dataset.answer)||(pendingType==='remediation'&&['Да','Нет'].includes(b.dataset.answer));});
   $('copy-draft').disabled=busy||!synchronized||!draft;
-  $('waiting').textContent=busy?'Выполняется запрос…':'';
+  $('waiting').textContent=busy?'Выполнение запроса...':'';$('waiting').hidden=!busy;$('waiting').setAttribute('role','status');$('form').setAttribute('aria-busy',String(busy));
 }
 function render(messages){
   const chat=$('chat'), snapshot=JSON.stringify(messages);if(chat.dataset.snapshot===snapshot)return;const bottom=chat.scrollHeight-chat.scrollTop-chat.clientHeight<24, top=chat.scrollTop;chat.dataset.snapshot=snapshot;chat.replaceChildren();
@@ -57,7 +58,7 @@ async function refresh(id){
   try{state=await api(path)}catch(e){if(e.status===404){session=null;remember(null);render([]);return;}throw e;}
   const messages=await api(path+'/messages');session=state;ticket=await optional(path+'/ticket');remember(state.id);render([...messages,...(ticket?.events||[]).map(e=>({role:e.actor==='operator'?'operator':e.note?'user':'assistant',content:ticketLabels[e.status]+(e.note?' — '+e.note:'')}))]);synchronized=true;await refreshPanels(path);
 }
-async function run(action){if(busy)return;busy=true;$('error').hidden=true;controls();try{await action()}catch(e){$('error').textContent=e.message;$('error').hidden=false;}finally{busy=false;controls();}}
+async function run(action){if(busy)return;revision++;busy=true;$('error').hidden=true;controls();try{await action()}catch(e){$('error').textContent=e.message;$('error').hidden=false;}finally{busy=false;controls();}}
 $('new').addEventListener('click',()=>run(async()=>{if(session&&!terminal.has(session.status)&&!confirm('Начать новое обращение? Предыдущее останется в базе.'))return;const created=await api('/sessions','POST',{user_id:'local-web'});session=created;clearPanels();remember(created.id);$('query').value='';render([]);await refresh(created.id);if(publicMode)$('history').add(new Option(created.id,created.id));}));
 $('refresh').addEventListener('click',()=>run(async()=>{const id=session?.id||saved();if(id)await refresh(id);else await api('/health');}));
 $('close').addEventListener('click',()=>run(async()=>{if(!session||!confirm('Закрыть обращение?'))return;const id=session.id;synchronized=false;if(ticket)await ticketAction('closed','');else await api('/sessions/'+encodeURIComponent(id)+'/close','POST');await refresh(id);}));
@@ -70,7 +71,7 @@ $('logout').addEventListener('click',()=>run(async()=>{if(publicMode){if(!confir
 $('history').addEventListener('change',()=>run(async()=>{if($('history').value)await refresh($('history').value);}));
 controls();run(async()=>{try{const data=await api('/public/bootstrap','POST');publicMode=true;for(const id of ['access-token','login'])$(id).hidden=true;document.querySelector('label[for=access-token]').hidden=true;const select=$('history');select.hidden=false;select.replaceChildren(new Option('История обращений',''));for(const x of data.sessions)select.add(new Option(x.id+' — '+(labels[x.status]||x.status),x.id));const id=data.sessions.find(x=>x.id===saved())?.id||data.sessions[0]?.id;if(id)await refresh(id);else{const created=await api('/sessions','POST',{user_id:'local-web'});await refresh(created.id);} }catch(e){if(e.status!==404)throw e;const id=saved();if(id)await refresh(id);else await api('/health');}});
 
-let pendingTicket=null, polling=false;
+
 async function ticketAction(status,note){const key=JSON.stringify([session.id,status,note]);if(pendingTicket?.key!==key)pendingTicket={key,id:crypto.randomUUID()};const result=await api('/sessions/'+encodeURIComponent(session.id)+'/ticket/action','POST',{status,note,request_id:pendingTicket.id});pendingTicket=null;return result;}
 $('reject').onclick=()=>run(async()=>{const note=$('query').value.trim();if(!note)throw Error('Укажите причину');await ticketAction('reject',note);$('query').value='';await refresh(session.id);});
-setInterval(async()=>{if(busy||polling||!ticket||!session||document.hidden)return;polling=true;const id=session.id, previous=ticket;try{const fresh=await api('/sessions/'+encodeURIComponent(id)+'/ticket');if(JSON.stringify(fresh)!==JSON.stringify(previous)){const messages=await api('/sessions/'+encodeURIComponent(id)+'/messages');if(busy||session?.id!==id||ticket!==previous)return;ticket=fresh;render([...messages,...ticket.events.map(e=>({role:e.actor==='operator'?'operator':e.note?'user':'assistant',content:ticketLabels[e.status]+(e.note?' — '+e.note:'')}))]);}}catch(e){$('error').textContent=e.message;$('error').hidden=false;}finally{polling=false;if(!busy)controls();}},5000);
+setInterval(async()=>{if(busy||polling||!ticket||!session||document.hidden)return;polling=true;const id=session.id, previous=ticket, version=revision;try{const fresh=await api('/sessions/'+encodeURIComponent(id)+'/ticket');if(JSON.stringify(fresh)!==JSON.stringify(previous)){const messages=await api('/sessions/'+encodeURIComponent(id)+'/messages');if(busy||revision!==version||session?.id!==id||ticket!==previous)return;ticket=fresh;render([...messages,...ticket.events.map(e=>({role:e.actor==='operator'?'operator':e.note?'user':'assistant',content:ticketLabels[e.status]+(e.note?' — '+e.note:'')}))]);}}catch(e){if(!busy&&revision===version&&session?.id===id){$('error').textContent=e.message;$('error').hidden=false;}}finally{polling=false;if(!busy)controls();}},5000);

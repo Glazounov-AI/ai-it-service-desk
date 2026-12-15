@@ -1,0 +1,102 @@
+{
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "string",
+      "enum": [
+        "it_support",
+        "out_of_scope",
+        "uncertain"
+      ]
+    },
+    "category": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "subcategory": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "report_issue",
+        "request_instruction",
+        "provide_details",
+        "report_completed_step",
+        "report_failure",
+        "confirm_resolution",
+        "request_escalation",
+        "request_admin_action",
+        "unknown"
+      ]
+    },
+    "confidence": {
+      "type": "number"
+    },
+    "needs_clarification": {
+      "type": "boolean"
+    },
+    "relation": {
+      "type": "string",
+      "enum": [
+        "new_issue",
+        "current_issue",
+        "current_action",
+        "uncertain"
+      ]
+    },
+    "outcome": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "check_positive",
+        "check_negative",
+        "information_reported",
+        "information_unavailable",
+        "resolved",
+        "not_resolved",
+        "unknown",
+        "not_performed",
+        null
+      ]
+    },
+    "password_task": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "change",
+        "forgotten",
+        "uncertain",
+        null
+      ]
+    },
+    "clarification_question": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "domain",
+    "category",
+    "subcategory",
+    "intent",
+    "confidence",
+    "needs_clarification",
+    "relation",
+    "outcome",
+    "password_task",
+    "clarification_question"
+  ],
+  "additionalProperties": false
+}

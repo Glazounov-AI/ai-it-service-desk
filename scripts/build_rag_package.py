@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def build(output):
     manifest = json.loads((ROOT / 'integration-manifest.json').read_text(encoding='utf-8'))
-    paths = [*ROOT.glob('profiles/*.json'), *ROOT.glob('knowledge-base/documents/*.md'), ROOT / 'prompts/system-prompt.md', *ROOT.glob('generation/profiles/*.json'), ROOT / 'generation/prompt.md', ROOT / 'generation/schema.json']
+    paths = [*ROOT.glob('profiles/*.json'), *ROOT.glob('knowledge-base/documents/*.md'), ROOT / 'prompts/system-prompt.md', ROOT / 'generation/profiles/it_service_desk_classifier.json', ROOT / 'generation/prompt.md', ROOT / 'generation/schema.json']
     files = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in paths}
     manifest['files'] = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
     with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED) as z:

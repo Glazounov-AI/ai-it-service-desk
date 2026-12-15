@@ -21,6 +21,7 @@ class DiagnosticAction(BaseModel):
 class DiagnosticCase(BaseModel):
     session_id: str
     revision: int = 0
+    clarification_attempts: int = 0
     category: str | None = None
     subcategory: str | None = None
     issue_summary: str | None = None

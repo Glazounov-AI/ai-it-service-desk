@@ -32,3 +32,7 @@ Python 3.14.4, FastAPI, Pydantic, HTTPX, SQLite WAL, Docker Compose, Nginx HTTPS
 
 ## English summary
 First-line IT support assistant with KB-grounded diagnostics, internal ticket registration, browser sessions and a password-protected operator workspace. Separate RAG service, SQLite persistence, Docker and HTTPS. Functional MVP accepted in the tested scope; no external ITSM integration or administrative execution. See the documentation above for deployment, API, acceptance and limitations.
+
+<!-- F8-ACCEPTANCE -->
+## F8 — локальная приёмка
+Ветка feature/f8-semantic-core: 419/419 суммарных тестов двух проектов; 4/4 ручных сценария. Production не обновлялся. [Протокол](docs/F8_FINAL_REPORT.md), [миграции](docs/F8_MIGRATIONS.md), [резервирование](docs/F8_BACKUP_RESTORE.md), [технический долг](docs/F8_TECHNICAL_DEBT.md), [план VPS](docs/F8_UPGRADE_VPS.md).

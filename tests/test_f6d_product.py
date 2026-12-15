@@ -54,10 +54,12 @@ def test_product_lifecycle(app):
         assert c.get(url).status_code==404
         assert c.post(url+'/ticket',headers=HEADERS).status_code==404
         assert c.get(url,headers={'Authorization':'Bearer service-test'}).status_code==404
-        c.cookies.set('sd_client',token)
+        c.cookies.clear()
+        c.cookies.set('sd_client', token, domain='testserver.local', path='/')
         assert c.get(url).status_code==200
         assert c.post('/public/logout',headers=HEADERS).status_code==200
-        c.cookies.set('sd_client',token)
+        c.cookies.clear()
+        c.cookies.set('sd_client', token, domain='testserver.local', path='/')
         assert c.get(url).status_code==401
 
 def test_restart_and_limit(app):
@@ -68,7 +70,8 @@ def test_restart_and_limit(app):
             assert c.post('/sessions',headers=HEADERS,json={'user_id':'test'}).status_code==201
         assert c.post('/sessions',headers=HEADERS,json={'user_id':'test'}).status_code==429
     with TestClient(app,base_url=ORIGIN) as c:
-        c.cookies.set('sd_client',token)
+        c.cookies.clear()
+        c.cookies.set('sd_client', token, domain='testserver.local', path='/')
         assert len(c.post('/public/bootstrap',headers=HEADERS).json()['sessions'])==10
         assert c.post('/sessions',headers=HEADERS,json={'user_id':'test'}).status_code==429
 
@@ -130,7 +133,8 @@ def test_unregistered_persistence_and_direct_resolution(app):
                 assert db.execute(f'SELECT count(*) FROM {table} WHERE session_id=?',(sid,)).fetchone()[0]>0
             assert db.execute('SELECT count(*) FROM registered_tickets WHERE session_id=?',(sid,)).fetchone()[0]==0
     with TestClient(app,base_url=ORIGIN) as c:
-        c.cookies.set('sd_client',token)
+        c.cookies.clear()
+        c.cookies.set('sd_client', token, domain='testserver.local', path='/')
         assert c.get(url+'/messages').status_code==200
         assert c.post(url+'/ticket',headers=HEADERS).status_code==200
         assert c.post('/operator/login',headers=HEADERS,json={'password':'operator-test'}).status_code==200

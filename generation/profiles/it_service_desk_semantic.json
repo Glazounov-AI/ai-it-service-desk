@@ -1,0 +1,10 @@
+{
+  "profile": "it_service_desk_semantic",
+  "version": "v1",
+  "model": "gpt-4o-mini",
+  "prompt_file": "../semantic-prompt.md",
+  "schema_file": "../semantic-schema.json",
+  "max_input_length": 16000,
+  "timeout_seconds": 10,
+  "log_content": false
+}

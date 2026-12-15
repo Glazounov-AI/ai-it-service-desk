@@ -1,15 +1,17 @@
 """Conservative typed results for the current trusted KB instructions."""
 import re
 
-# Ordered types correspond to the versioned CSV instructions.
-TYPES = {
- 'KB-001': 'rrrrr', 'KB-002': 'cci', 'KB-003': 'crc',
- 'KB-004': 'ccrr', 'KB-005': 'crc', 'KB-006': 'crcr',
- 'KB-007': 'rrr', 'KB-008': 'cccr', 'KB-009': 'crrr',
- 'KB-010': 'cri', 'KB-011': 'ccri', 'KB-012': 'crc',
- 'KB-013': 'cccrr', 'KB-014': 'ccrr', 'KB-015': 'ccrc',
- 'KB-016': 'cccrri',
-}
+import json
+from pathlib import Path
+
+_POLICY = json.loads((Path(__file__).resolve().parents[1] / 'config/action_results.json').read_text(encoding='utf-8'))
+TYPES = _POLICY['types']
+_ACTION_REPORTS = _POLICY['reports']
+for pattern, report in _ACTION_REPORTS:
+    re.compile(pattern); re.compile(report)
+for instruction, pattern, outcome in _POLICY['rules']:
+    re.compile(pattern)
+
 
 def kind(article, instruction):
     steps = [x.strip() for x in article['user_actions'].split('|') if x.strip()]
@@ -46,37 +48,17 @@ def interpret_pending(action, text):
         return None
     q = text.casefold().strip(' .!?')
     instruction = action.instruction.casefold()
-    if 'запущен ли vpn-клиент' in instruction:
-        if re.fullmatch(r'(?:vpn-клиент )?запущен(?:,? но (?:не устанавливается соединение|не подключается))?', q):
-            return 'check_positive'
-        if re.fullmatch(r'(?:vpn-клиент )?не запущен', q):
-            return 'check_negative'
-    if 'повторно подключить vpn' in instruction and re.fullmatch(r'переподключил(?:а|ся|ась)?(?: vpn)?,? (?:но )?(?:не помогло|ничего не изменилось|проблема осталась)', q):
-        return 'not_resolved'
-    if 'состояние connected' in instruction and re.fullmatch(r'vpn показывает connected', q):
-        return 'check_positive'
-    if 'другому корпоративному ресурсу' in instruction and re.fullmatch(r'другой корпоративный ресурс (?:тоже )?недоступен', q):
-        return 'check_negative'
-    if 'какие именно ресурсы' in instruction and re.fullmatch(r'недоступны корпоративный портал и файловый сервер', q):
-        return 'information_reported'
-    if q.startswith('переподключился') and 'повторно подключить vpn' not in instruction:
-        return None
+    for hint, pattern, outcome in _POLICY['rules']:
+        if hint in instruction and re.fullmatch(pattern, q):
+            return outcome
+    for prefix, required in _POLICY['blocked']:
+        if q.startswith(prefix) and required not in instruction:
+            return None
     result = _natural_result(action, text)
     return result if result is not None else interpret(action.action_type, text)
 
 # Explicit past-tense reports, bound to the outstanding instruction. Full matches
 # deliberately exclude questions, future plans, quotations and unrelated actions.
-_ACTION_REPORTS = (
-    (r'закрыть все процессы outlook', r'закрыл[а]? (?:все )?процессы outlook'),
-    (r'(?:повторно запустить|перезапустить) outlook', r'(?:повторно запустил[а]?|перезапустил[а]?) outlook'),
-    (r'перезагрузить компьютер', r'перезагрузил[а]? компьютер'),
-    (r'повторно запустить vpn-клиент', r'(?:повторно запустил[а]?|перезапустил[а]?) vpn-клиент'),
-    (r'повторно подключить vpn', r'переподключил[а]? vpn|переподключил(?:ся|ась)'),
-    (r'переподключить кабель', r'переподключил[а]? (?:сетевой )?кабель'),
-    (r'повторить печать', r'повторил[а]? печать'),
-    (r'отключить и снова включить wi-fi', r'выключил[а]? и снова включил[а]? wi-fi'),
-    (r'открыть приложение authenticator', r'открыл[а]? (?:приложение )?authenticator'),
-)
 
 
 def _natural_result(action, text):

@@ -90,13 +90,28 @@ class RagClient:
         except (ValueError, KeyError, TypeError):
             raise RagError(502, 'Некорректный ответ поиска RAG') from None
 
-    async def generate_classification(self, payload):
+    async def semantic_context(self, query):
+        """Bounded, read-only retrieval; failure does not disable generation."""
+        try:
+            response = await self._post('/retrieve', {'query':query,'mode':'it_service_desk','max_context_chars':2000},
+                {'X-API-Key':self.settings.rag_api_key.get_secret_value()}, min(4,self.settings.rag_timeout))
+            data = response.json()
+            if data['strategy'] != 'semantic' or not isinstance(data['chunks'],list):
+                raise ValueError()
+            chunks = [{'source':c['source'],'text':c['text']} for c in data['chunks'] if isinstance(c['source'],str) and isinstance(c['text'],str)]
+            if sum(len(c['text']) for c in chunks)>2000:
+                raise ValueError()
+            return chunks
+        except (UpstreamStatus, TimeoutError, httpx.RequestError, ValueError, KeyError, TypeError):
+            raise RagError(503,'semantic_retrieval_unavailable') from None
+
+    async def generate_classification(self, payload, *, profile="it_service_desk_classifier"):
         key = self.settings.generation_key.get_secret_value()
         headers = {'X-Generation-Key': key}
         if self.settings.rag_api_key.get_secret_value():
             headers['X-API-Key'] = self.settings.rag_api_key.get_secret_value()
         try:
-            response = await self._post('/generate', {'profile': 'it_service_desk_classifier', 'input': payload}, headers=headers, cap=self.settings.generation_timeout)
+            response = await self._post('/generate', {'profile': profile, 'input': payload}, headers=headers, cap=self.settings.generation_timeout)
         except UpstreamStatus as exc:
             raise RagError(exc.status, 'generation_http_error') from None
         except (TimeoutError, httpx.TimeoutException):
@@ -107,7 +122,7 @@ class RagClient:
             raise RagError(response.status_code, 'generation_http_error')
         try:
             data = response.json()
-            if data['profile'] != 'it_service_desk_classifier' or not isinstance(data['result'], dict):
+            if data['profile'] != profile or not isinstance(data['result'], dict):
                 raise ValueError()
             usage = data.get('usage', {})
             if not isinstance(usage, dict):

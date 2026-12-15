@@ -1,3 +1,4 @@
+from .schema_f8 import migrate
 from .observability import stage
 from .ticket_draft import TicketDraft, TicketDraftBuilder
 from .diagnostic_case import DiagnosticCase
@@ -46,7 +47,7 @@ class SQLiteRepository:
         with self.connection(write=True) as db:
             db.execute("PRAGMA journal_mode=WAL")
             logging.getLogger("uvicorn.error").info("sqlite journal_mode=%s synchronous=%s busy_timeout=%s", db.execute("PRAGMA journal_mode").fetchone()[0], db.execute("PRAGMA synchronous").fetchone()[0], db.execute("PRAGMA busy_timeout").fetchone()[0])
-            db.executescript('''
+            migrate(db, [sql.strip() for sql in '''
                 CREATE TABLE IF NOT EXISTS sessions (
                     id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
                     status TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -66,8 +67,15 @@ class SQLiteRepository:
                     session_id TEXT PRIMARY KEY REFERENCES sessions(id),
                     ticket_id TEXT NOT NULL UNIQUE, payload_json TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS operator_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER, credential TEXT);
+                CREATE TABLE IF NOT EXISTS operator_attempts (bucket INTEGER PRIMARY KEY, count INTEGER);
+                CREATE TABLE IF NOT EXISTS registered_tickets(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT UNIQUE NOT NULL REFERENCES sessions(id), status TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS ticket_events(id INTEGER PRIMARY KEY, ticket_id INTEGER REFERENCES registered_tickets(id), status TEXT NOT NULL, note TEXT NOT NULL, actor TEXT NOT NULL, created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS ticket_requests(ticket_id INTEGER NOT NULL REFERENCES registered_tickets(id), actor TEXT NOT NULL, request_id TEXT NOT NULL, PRIMARY KEY(ticket_id,actor,request_id));
+                CREATE TABLE IF NOT EXISTS public_clients(token_hash TEXT PRIMARY KEY, owner TEXT UNIQUE, created INTEGER, touched INTEGER);
+                CREATE TABLE IF NOT EXISTS public_limits(subject TEXT, bucket INTEGER, kind TEXT, count INTEGER, PRIMARY KEY(subject,bucket,kind));
                 CREATE INDEX IF NOT EXISTS messages_session ON messages(session_id,id);
-            ''')
+            '''.split(';') if sql.strip()])
 
     @contextmanager
     def connection(self, write=False):

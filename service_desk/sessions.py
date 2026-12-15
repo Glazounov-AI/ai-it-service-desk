@@ -16,6 +16,8 @@ class SessionService:
         self.rag = rag
         self.consultation = consultation
         self.active = set()
+        from .semantic_cache import SemanticCache
+        self.semantic_cache = SemanticCache(rag.settings.semantic_cache_size, rag.settings.semantic_cache_ttl) if rag is not None else None
         self.engine = DecisionEngine() if rag is not None and rag.settings.managed_diagnostics else None
 
     @contextmanager
@@ -38,13 +40,18 @@ class SessionService:
             message_id = await db_call(self.repository.append, sid, 'user', safe.text, {'classification': classification.model_dump()})
             try:
                 async with asyncio.timeout(28):
-                    local = preflight(safe, classification, case, session["status"]) if self.engine else None
-                    if self.engine and local is None:
-                        local = resolve(safe, classification, case, session['status'], self.consultation.classifier)
-                    classification = local if local is not None else await self.consultation.classify(safe, classification, context)
+                    outcome = password = None
+                    if self.engine and self.rag.settings.semantic_quality:
+                        from .semantic import interpret_turn
+                        classification, outcome, password = await interpret_turn(self.rag, self.consultation.classifier, safe, classification, case, context, cache=self.semantic_cache)
+                    else:
+                        local = preflight(safe, classification, case, session["status"]) if self.engine else None
+                        if self.engine and local is None:
+                            local = resolve(safe, classification, case, session['status'], self.consultation.classifier)
+                        classification = local if local is not None else await self.consultation.classify(safe, classification, context)
                     if self.engine:
                         status = session['status']
-                        updated, target, result = await self.engine.decide(case, message_id, safe, classification, status, self.rag)
+                        updated, target, result = await self.engine.decide(case, message_id, safe, classification, status, self.rag, semantic_outcome=outcome, password_task=password)
                         result = type(result).model_validate(self.consultation.safety.clean(result.model_dump()))
                         await db_call(self.repository.finish_diagnostic_turn, updated, status, target, result)
                         return result

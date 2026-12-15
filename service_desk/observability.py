@@ -27,7 +27,7 @@ def stage(name):
     try:
         yield
     except BaseException as exc:
-        outcome = f"http_{exc.status}" if type(exc).__name__ == "UpstreamStatus" else type(exc).__name__
+        outcome = f"http_{exc.status}" if type(exc).__name__ in {"UpstreamStatus", "SessionError"} else type(exc).__name__
         raise
     finally:
         if not name.startswith('sqlite_') or os.getenv('SERVICE_DESK_PERF_DETAIL', 'true').lower() == 'true':
