@@ -69,6 +69,7 @@ class SQLiteRepository:
                 );
                 CREATE TABLE IF NOT EXISTS operator_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER, credential TEXT);
                 CREATE TABLE IF NOT EXISTS operator_attempts (bucket INTEGER PRIMARY KEY, count INTEGER);
+                CREATE TABLE IF NOT EXISTS operator_attempts_v2 (scope TEXT, bucket INTEGER, count INTEGER, PRIMARY KEY(scope,bucket));
                 CREATE TABLE IF NOT EXISTS registered_tickets(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT UNIQUE NOT NULL REFERENCES sessions(id), status TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS ticket_events(id INTEGER PRIMARY KEY, ticket_id INTEGER REFERENCES registered_tickets(id), status TEXT NOT NULL, note TEXT NOT NULL, actor TEXT NOT NULL, created_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS ticket_requests(ticket_id INTEGER NOT NULL REFERENCES registered_tickets(id), actor TEXT NOT NULL, request_id TEXT NOT NULL, PRIMARY KEY(ticket_id,actor,request_id));

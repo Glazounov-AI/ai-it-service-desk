@@ -140,6 +140,10 @@ def create_app(settings: Settings | None = None, transport=None):
     class OperatorLogin(BaseModel):
         password: str = Field(min_length=1, max_length=512)
 
+    class OperatorPasswordChange(BaseModel):
+        current: str = Field(min_length=1, max_length=512)
+        new: str = Field(min_length=1, max_length=512)
+
     def operator_origin(request):
         expected = os.getenv("SERVICE_DESK_OPERATOR_ORIGIN") or os.getenv("SERVICE_DESK_PUBLIC_ORIGIN") or str(request.base_url).rstrip('/')
         if not expected.startswith('https://') or request.headers.get('origin') != expected:
@@ -153,7 +157,7 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.post('/operator/login')
     async def operator_login(body: OperatorLogin, request: Request):
         operator_origin(request)
-        token = await db_call(request.app.state.operator.login, body.password)
+        token = await db_call(request.app.state.operator.login, body.password, request.client.host if request.client else "unknown")
         response = JSONResponse({'ok': True})
         response.set_cookie(OP_COOKIE, token, max_age=OP_TTL, httponly=True, secure=True, samesite='strict', path='/operator')
         return response
@@ -164,6 +168,14 @@ def create_app(settings: Settings | None = None, transport=None):
         await db_call(request.app.state.operator.revoke, request.cookies.get(OP_COOKIE))
         response = JSONResponse({'ok': True})
         response.delete_cookie(OP_COOKIE, path='/operator', secure=True, httponly=True, samesite='strict')
+        return response
+
+    @app.post("/operator/password")
+    async def operator_password(body: OperatorPasswordChange, request: Request):
+        await operator_auth(request)
+        await db_call(request.app.state.operator.change_password, request.cookies.get(OP_COOKIE), body.current, body.new)
+        response = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+        response.delete_cookie(OP_COOKIE, path="/operator", secure=True, httponly=True, samesite="strict")
         return response
 
     @app.get("/operator/tickets")

@@ -11,7 +11,8 @@ def migrate(db, ddl, additions=()):
             for sql in ddl: expected.execute(sql)
             tables = [r[0] for r in expected.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
             existing = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-            if existing - set(tables) or (version == 1 and existing != set(tables)):
+            allowed_additive = {"operator_attempts_v2"}
+            if existing - set(tables) or (version == 1 and set(tables) - existing - allowed_additive):
                 raise RuntimeError("Unexpected or missing tables")
             core = {"sessions", "messages", "diagnostic_cases", "ticket_drafts"}
             if existing and not core.issubset(existing):
