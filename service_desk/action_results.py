@@ -92,3 +92,8 @@ def _natural_result(action, text):
         if match and interpret('information', match.group(1)) == 'information_reported':
             return 'information_reported'
     return None
+
+
+def reported_error_code(text):
+    """Only a standalone, explicit error-code report; no questions or guesses."""
+    return bool(re.fullmatch(r'(?:код ошибки|ошибка)\s*(?:[:—-]\s*)?(?:0x[0-9a-f]+|[0-9]{3,5})[.! ]*', text.casefold().strip()))

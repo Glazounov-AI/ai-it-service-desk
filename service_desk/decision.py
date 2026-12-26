@@ -29,26 +29,29 @@ class DecisionEngine:
             return case, status, response('Не передавайте секретные данные и не обходите защиту.' if safe.flags else 'Я помогаю с корпоративной IT-поддержкой.')
         if status == 'escalation_required':
             return case, status, response('Обращение требует передачи в группу '+(case.support_group or 'Service Desk')+'.')
-        if (rag.settings.semantic_quality and status == 'awaiting_result'
+        if (rag.settings.semantic_quality and status in {'new','clarifying','awaiting_result'}
                 and classification.generation_reason == 'semantic_new_issue_pending'):
             # Existing New Request UI creates a separate session after confirmation.
             # Do not consume a retry or attach the new issue as diagnostic evidence.
             return case, status, response('Вы задали новую задачу. Текущая диагностика не завершена. '
                 'Чтобы перейти к новой задаче, начните новое обращение и повторите вопрос. '
-                'Текущая диагностика будет прекращена без регистрации заявки. Чтобы продолжить текущую диагностику, сообщите результат последней проверки.')
+                'Текущая диагностика будет прекращена без регистрации заявки. ' +
+                ('Чтобы продолжить текущую диагностику, сообщите результат последней проверки.'
+                 if status == 'awaiting_result' else 'Чтобы продолжить текущее обращение, уточните исходную проблему.'))
         previous = case
-        # A new category before any diagnostic action is a new task, not a failed clarification.
-        if (rag.settings.semantic_quality and classification.method == 'llm'
-                and not case.actions and classification.category and case.category
-                and classification.category != case.category and status in {'new','clarifying'}):
-            case = case.model_copy(update={'clarification_attempts':0,'issue_summary':None,'missing_information':[]})
+        # A conflicting category is not evidence about the existing case.
+        if (rag.settings.semantic_quality and not case.actions and case.category
+                and classification.category and classification.category != case.category
+                and status in {'new','clarifying'}):
+            return case, status, response('Уточните, относится ли сообщение к исходной проблеме. '
+                'Для новой задачи начните отдельное обращение.')
         case = observe(case, mid, text, classification)
         case = case.model_copy(deep=True)
         # Preserve established issue on a follow-up; never infer a different issue from a short reply.
         if previous.subcategory and (classification.domain == 'uncertain' or classification.intent in {'report_failure','report_completed_step','confirm_resolution','provide_details'}):
             case.category, case.subcategory, case.priority = previous.category, previous.subcategory, previous.priority
         if previous.subcategory and (case.category, case.subcategory) != (previous.category, previous.subcategory):
-            case.category, case.subcategory, case.priority = previous.category, previous.subcategory, previous.priority
+            case = previous.model_copy(deep=True)
             pending = next((a for a in case.actions if a.status == 'suggested'), None)
             if rag.settings.semantic_quality and pending and status == 'awaiting_result':
                 pending.unrecognized_replies += 1
@@ -105,25 +108,25 @@ class DecisionEngine:
             yes = {'да', 'есть', 'есть резервный способ', 'резервный способ доступен'}
             no = {'нет', 'нет резервного способа', 'другого способа нет', 'резервный способ недоступен', 'не помогло', 'ничего не изменилось'}
             if not previous.actions:
-                case.actions.append(DiagnosticAction(action_id='KB-005:1', instruction=steps[0], action_type='check'))
+                case.actions.append(DiagnosticAction(action_id=f"{article['article_id']}:1", instruction=steps[0], action_type='check'))
                 return case, 'awaiting_result', response('Доступен ли другой ранее зарегистрированный резервный способ подтверждения MFA? Не передавайте коды.')
             pending = next((a for a in case.actions if a.status == 'suggested'), None)
-            if semantic_outcome == 'resolved' or ((not rag.settings.semantic_quality or classification.method != 'llm') and (lower in {'всё заработало', 'все заработало', 'теперь работает', 'проблема устранена'} or (pending and pending.action_id == 'KB-005:2' and lower == 'да'))):
+            if semantic_outcome == 'resolved' or ((not rag.settings.semantic_quality or classification.method != 'llm') and (lower in {'всё заработало', 'все заработало', 'теперь работает', 'проблема устранена'} or (pending and pending.action_id == f"{article['article_id']}:2" and lower == 'да'))):
                 if pending:
                     pending.status, pending.evidence_message_id, pending.result = 'completed', mid, 'resolved'
                 case.resolution = 'resolved'
                 return case, 'resolved', response('Вход восстановлен по вашему подтверждению.')
             if pending and (semantic_outcome in {'check_negative', 'not_resolved'} or ((not rag.settings.semantic_quality or classification.method != 'llm') and lower in no)):
-                pending.status, pending.evidence_message_id, pending.result = 'completed', mid, 'check_negative' if pending.action_id == 'KB-005:1' else 'not_resolved'
+                pending.status, pending.evidence_message_id, pending.result = 'completed', mid, 'check_negative' if pending.action_id == f"{article['article_id']}:1" else 'not_resolved'
                 return escalate('Резервный способ MFA недоступен или вход не восстановлен; требуется специалист.')
-            if pending and pending.action_id == 'KB-005:1' and (semantic_outcome == 'check_positive' or ((not rag.settings.semantic_quality or classification.method != 'llm') and lower in yes)):
+            if pending and pending.action_id == f"{article['article_id']}:1" and (semantic_outcome == 'check_positive' or ((not rag.settings.semantic_quality or classification.method != 'llm') and lower in yes)):
                 pending.status, pending.evidence_message_id, pending.result = 'completed', mid, 'check_positive'
-                case.actions.append(DiagnosticAction(action_id='KB-005:2', instruction=steps[1], action_type='remediation'))
+                case.actions.append(DiagnosticAction(action_id=f"{article['article_id']}:2", instruction=steps[1], action_type='remediation'))
                 return case, 'awaiting_result', response('Используйте ранее зарегистрированный резервный способ для входа. Не удаляйте существующие методы MFA. Удалось войти?')
             if pending:
                 pending.unrecognized_replies += 1
                 if pending.unrecognized_replies < 2:
-                    return case, 'awaiting_result', response('Уточните: удалось войти?' if pending.action_id == 'KB-005:2' else 'Доступен ли резервный способ MFA?')
+                    return case, 'awaiting_result', response('Уточните: удалось войти?' if pending.action_id == f"{article['article_id']}:2" else 'Доступен ли резервный способ MFA?')
                 case.missing_information.append(pending.instruction)
             return escalate('Результат проверки MFA не подтверждён; требуется специалист.')
         if pair == ('OTHER', 'UNKNOWN') and not article:
@@ -133,18 +136,17 @@ class DecisionEngine:
         if not article:
             return escalate('Подходящая инструкция отсутствует.')
         case.kb_article_ids = [article['article_id']]
-        # Explicit retrospective report of both remediation steps and persistent failure.
-        if pair == ('VPN', 'RESOURCE_ACCESS') and not previous.actions and status in {'new','clarifying'}:
-            if re.fullmatch(r'vpn подключ[её]н, но корпоративные ресурсы (?:вс[её] равно )?недоступны\. я уже проверил(?:а)? другой корпоративный ресурс и переподключил(?:а)? vpn [—–-] проблема осталась\. подготовь данные для передачи в поддержку\.', text.casefold().strip()):
-                for instruction in article['user_actions'].split('|'):
-                    instruction = instruction.strip()
-                    if 'повторно подключить VPN' in instruction or 'другому корпоративному ресурсу' in instruction:
-                        case.actions.append(DiagnosticAction(action_id=f"KB-011:{len(case.actions)+1}", instruction=instruction, status='completed', evidence_message_id=mid, result='not_resolved'))
+        # Retrospective reports are conservative, configured per procedure.
+        if not previous.actions and status in {'new','clarifying'}:
+            from .retrospective import reported_steps
+            reports, handoff = reported_steps(article, self.policy, pair, text)
+            for instruction, outcome in reports:
+                case.actions.append(DiagnosticAction(action_id=f"{article['article_id']}:{len(case.actions)+1}",
+                    instruction=instruction, action_type=kind(article, instruction),
+                    status='completed', evidence_message_id=mid, result=outcome))
+            if handoff:
                 case.issue_summary = text
-                return escalate('Пользователь сообщил о выполнении основных проверок VPN без устранения проблемы.')
-        if pair == ('VPN', 'RESOURCE_ACCESS') and not previous.actions and re.search(r'(?:отключал(?:а)? и подключал(?:а)? vpn заново|переподключил(?:а)? vpn|переподключал(?:а)? vpn)', text.casefold()) and re.search(r'не помогло|проблема осталась|ничего не изменилось', text.casefold()):
-            instruction = next(x.strip() for x in article['user_actions'].split('|') if 'повторно подключить VPN' in x)
-            case.actions.append(DiagnosticAction(action_id='KB-011:1', instruction=instruction, status='completed', evidence_message_id=mid, result='not_resolved'))
+                return escalate('Пользователь сообщил о выполнении основных проверок без устранения проблемы.')
         pending = next((a for a in case.actions if a.status == 'suggested'),None)
         # Only explicit, unambiguous confirmation of the outstanding action.
         if status == 'awaiting_result' and not pending and re.fullmatch(r'(проблема устранена|всё заработало|все заработало|теперь работает)[.! ]*', text.lower()):
@@ -184,6 +186,19 @@ class DecisionEngine:
             instructions = sorted(instructions,key=lambda x: 0 if preferred in x else 1)
         done = {a.instruction for a in case.actions if a.status == 'completed'}
         next_step = next((x for x in instructions if x not in done),None)
+        # Reuse an explicit earlier error-code report as historical evidence,
+        # never as proof of the current error or successful remediation.
+        if next_step and kind(article, next_step) == 'information' and 'код ошибки' in next_step.casefold():
+            from .action_results import reported_error_code
+            evidence = next((e for e in reversed(case.confirmed_facts) if reported_error_code(e.text)), None)
+            if evidence:
+                case.actions.append(DiagnosticAction(action_id=f"{article['article_id']}:{len(case.actions)+1}",
+                    instruction=next_step, action_type='information', status='completed',
+                    evidence_message_id=evidence.message_id, result='information_reported'))
+                done.add(next_step)
+                next_step = next((x for x in instructions if x not in done), None)
+                if next_step is None:
+                    return escalate('Код ошибки уже сообщён ранее; его актуальность после проверки не подтверждена. Допустимые действия исчерпаны.')
         if next_step is None:
             if case.actions and case.actions[-1].result in {'not_resolved','information_reported','information_unavailable','check_negative'}:
                 return escalate('Допустимые действия исчерпаны, проблема сохраняется.')

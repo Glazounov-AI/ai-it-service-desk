@@ -49,14 +49,6 @@ class RagClient:
             raise RagError(504, 'Превышено время ожидания RAG') from None
         except httpx.RequestError:
             raise RagError(503, 'RAG недоступен') from None
-        if response.status_code == 429:
-            raise RagError(429, 'Лимит запросов RAG. Повторите позже.')
-        if response.status_code == 503:
-            raise RagError(503, 'RAG недоступен')
-        if response.status_code == 504:
-            raise RagError(504, 'Превышено время ожидания RAG')
-        if response.status_code != 200:
-            raise RagError(502, 'Ошибка взаимодействия с RAG')
         try:
             result = RagResponse.model_validate(response.json())
             if result.strategy != ('exact' if exact else 'targeted' if sources is not None else 'semantic') or result.query != query:
@@ -118,8 +110,6 @@ class RagClient:
             raise RagError(504, 'generation_timeout') from None
         except httpx.RequestError:
             raise RagError(503, 'generation_connection_error') from None
-        if response.status_code != 200:
-            raise RagError(response.status_code, 'generation_http_error')
         try:
             data = response.json()
             if data['profile'] != profile or not isinstance(data['result'], dict):

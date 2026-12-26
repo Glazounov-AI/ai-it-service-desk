@@ -89,9 +89,11 @@ async def interpret_turn(rag, classifier, safe, baseline, case, history, *, cach
     categories = {p[0] for p in classifier.pairs}
     # A new task is not evidence about the pending action. Keep the active
     # case intact and let the decision layer offer a separate request.
-    if (pending and c.confidence >= threshold and c.domain == 'it_support'
+    if (case.category and c.confidence >= threshold and c.domain == 'it_support'
             and c.relation == 'new_issue' and c.outcome is None
-            and c.category in categories and c.category != case.category):
+            and c.category in categories and (c.category != case.category
+                or (case.subcategory and c.subcategory and c.subcategory != case.subcategory)
+                or pending is not None)):
         return finish('semantic_new_issue_pending', Classification(domain='it_support',
             category=c.category, subcategory=c.subcategory if pair in classifier.pairs else None,
             intent=c.intent, confidence=c.confidence, method='llm',
